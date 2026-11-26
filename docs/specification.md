@@ -1,24 +1,27 @@
 # ColdChain Specification
 
-Tables, features and rules for the five modules. This is the contract: if the code and this document
-contradict each other, one of the two is wrong and it gets fixed in the same change.
+Tables, features and rules for the six modules, and for the second service phase two adds next to
+them. This is the contract: if the code and this
+document contradict each other, one of the two is wrong and it gets fixed in the same change.
 
 In the diagrams, `RAW(16)` is the UUID v7 in binary, `TIMESTAMP_TZ` is `TIMESTAMP WITH TIME ZONE` and
 `NUMBER "0/1"` is a boolean with a `CHECK`. Every table carries `created_at` and `updated_at`;
 `deleted_at` only appears where there is a soft delete, and `lock_version` only on the aggregates that
 change state, where two writers would otherwise overwrite each other in silence.
 
-- [How the five fit together](#how-the-five-fit-together)
+- [How the six fit together](#how-the-six-fit-together)
 - [01 · identity](#01--identity)
 - [02 · catalog](#02--catalog)
 - [03 · shipment](#03--shipment)
 - [04 · telemetry](#04--telemetry)
 - [05 · compliance](#05--compliance)
+- [06 · advisory](#06--advisory)
+- [Beyond the monolith: the triage service](#beyond-the-monolith-the-triage-service) — *in progress*
 - [Oracle traps the design already respects](#oracle-traps-the-design-already-respects)
 
 ---
 
-## How the five fit together
+## How the six fit together
 
 ```mermaid
 flowchart TB
@@ -28,16 +31,20 @@ flowchart TB
   shipment["shipment<br/><small>shipment · shipment_line · custody_event<br/>participant · handoff</small>"]
   telemetry["telemetry<br/><small>device · assignment<br/>reading · batch · excursion</small>"]
   compliance["compliance<br/><small>certificate · certificate_finding</small>"]
+  advisory["advisory<br/><small>excursion_alert</small>"]
 
   catalog -- "frozen thresholds" --> shipment
   shipment -- "dispatch" --> telemetry
   telemetry -- "excursion" --> shipment
   shipment -- "custody and thresholds" --> compliance
   telemetry -- "series and excursions" --> compliance
+  shipment -- "who may see it" --> advisory
 ```
 
 The shipment is the center: nothing moves without it. The two arrows that point back — the excursion
 and the late reading — are what make the certificate impossible to compute in a single pass.
+`advisory` hangs off the side: it depends on `shipment` only to decide who may see an alert, its rows
+come from the triage service, and nothing depends on it.
 
 Communication happens through domain events, synchronous and in-process
 ([ADR-006](adr/ADR-006-modules-and-events.md)):
@@ -48,6 +55,11 @@ Communication happens through domain events, synchronous and in-process
 | `ExcursionOpened` | telemetry → shipment | The shipment flags an open excursion; the carrier sees it in their listing without querying telemetry. |
 | `ExcursionClosed` | telemetry → shipment | Closes the excursion with its final duration. |
 | `ShipmentClosed` | shipment → compliance | Delivery or rejection: triggers issuing version 1 of the certificate. |
+
+`ExcursionOpened` and `ExcursionClosed` also leave the monolith as integration events on the Kafka
+topic `coldchain.telemetry.excursion.v1`, keyed by shipment and published through an outbox after the
+commit ([ADR-009](adr/ADR-009-kafka-for-integration-events.md)). That feed is for consumers outside
+the monolith; modules never read it.
 
 ---
 
@@ -143,6 +155,9 @@ erDiagram
 - Password login, issuing an *access token* and a *refresh token*, with rotation and revocation.
 - Machine credentials (`client_credentials`) for the sensor gateways, with scopes narrowed down to
   ingestion.
+- One platform credential for `coldchain-triage`, defined by configuration rather than stored, whose
+  token names no organization and opens `/internal/**` only
+  ([ADR-011](adr/ADR-011-platform-credential-for-service-calls.md)).
 - Granting and revoking roles; querying the effective scopes of the authenticated user.
 - Automatic audit of every write: who, which resource, when and with what payload.
 
@@ -158,6 +173,9 @@ erDiagram
 - Email is globally unique and case-insensitive: a unique index over `LOWER(email)`, because in
   Oracle the default comparison very much is case-sensitive.
 - A machine credential's scopes are a child table, not a comma-separated string.
+- The platform credential's secret is held as an Argon2id hash in the environment, like every client
+  secret. Issuing its token is logged, not audited: the audit trail belongs to an organization, and the
+  platform belongs to none.
 - Refresh tokens are **stored**, because rotation has to detect reuse: presenting a token that was
   already rotated revokes its whole family. Only a SHA-256 of the token is kept, never the token, and
   the fast hash is the right one here — a 256-bit random value has nothing to brute-force, so the
@@ -559,6 +577,122 @@ that is exactly why the coverage rule is needed.
   ones out, and the pair `shipment_id + version` unique as well.
 
 **Out of scope:** PKI signing, per-customer certificate templates, legal archiving.
+
+---
+
+## 06 · advisory
+
+> [Plan 06](plan-06-advisory.md), [ADR-012](adr/ADR-012-triage-is-advice-not-evidence.md).
+
+**Advice about an excursion, kept where the verdict cannot reach it.**
+
+```mermaid
+erDiagram
+  excursion {
+    RAW(16) id PK
+  }
+  shipment {
+    RAW(16) id PK
+  }
+  excursion_alert {
+    RAW(16) id PK
+    RAW(16) organization_id FK "whose excursion it is"
+    RAW(16) excursion_id UK
+    RAW(16) shipment_id
+    VARCHAR2 probable_cause "HANDLING_DURING_HANDOFF / REFRIGERATION_FAILURE / DOOR_OPENING / SENSOR_FAULT / UNKNOWN"
+    VARCHAR2 severity "LOW / MEDIUM / HIGH"
+    NUMBER confidence "3,2 — between 0 and 1, null when source = RULES"
+    VARCHAR2 summary_en
+    VARCHAR2 summary_es
+    VARCHAR2 summary_pt
+    VARCHAR2 recommended_action
+    VARCHAR2 source "LLM / RULES"
+    VARCHAR2 model "null when source = RULES"
+    NUMBER context_available "0/1"
+    TIMESTAMP_TZ triaged_at
+    NUMBER lock_version
+  }
+  excursion ||..o| excursion_alert : "ref by uuid"
+  shipment ||..o{ excursion_alert : "ref by uuid"
+```
+
+The rows are not written by any request. They arrive from `coldchain-triage` on the Kafka topic
+`coldchain.triage.alert.v1`, and the module only stores and serves them. The listener that reads them
+is a delivery channel, `delivery/messaging/advisory`, the way a controller is one for HTTP; the audit
+columns of a row it writes name the system actor.
+
+### Features
+
+- Consuming the triage of every excursion, with the newest triage replacing an older one.
+- `GET /v1/shipments/{shipmentId}/alerts` for the participants of the shipment, with the summary in the
+  caller's language.
+
+### Rules
+
+- **The verdict never reads advice.** `compliance` does not list `advisory` among its allowed
+  dependencies, and the build fails if it ever imports it
+  ([ADR-012](adr/ADR-012-triage-is-advice-not-evidence.md)).
+- Visibility is participation, decided by `shipment`: an outsider asking for the alerts of a shipment
+  gets `404` ([ADR-003](adr/ADR-003-visibility-by-participation.md)).
+- One alert per excursion. A triage only replaces the stored one when its `triaged_at` is later, so a
+  redelivered older message changes nothing.
+- A cause is never served without its `confidence` and its `source`.
+- The three summaries are stored; the response carries the one that matches `Accept-Language`, with
+  English as the fallback.
+- A message that can never become an alert goes to `coldchain.advisory.alert-dlt.v1` without a retry,
+  and the next one is still consumed.
+
+**Out of scope:** notifying participants by email or webhook, acknowledging or dismissing an alert,
+confirming the real cause after the fact.
+
+---
+
+## Beyond the monolith: the triage service
+
+> *In progress* — [plan 07](plan-07-triage-service.md), [ADR-010](adr/ADR-010-second-service-for-excursion-triage.md),
+> [ADR-011](adr/ADR-011-platform-credential-for-service-calls.md). The service consumes the feed, asks
+> the API for the context and the model for the cause, and publishes the alert the API shows; what is
+> left is the evaluation of the model.
+
+`coldchain-triage` is a separate service with its own PostgreSQL. It is not a module: nothing in the
+monolith imports it, and it imports nothing from the monolith. What the two share is the topics below
+and one internal endpoint.
+
+| Topic | Producer → consumer | Key | What travels |
+|---|---|---|---|
+| `coldchain.telemetry.excursion.v1` | API (`telemetry`) → triage | `shipmentId` | `ExcursionOpened`, `ExcursionClosed` ([ADR-009](adr/ADR-009-kafka-for-integration-events.md)) |
+| `coldchain.triage.alert.v1` | triage → API (`advisory`) | `shipmentId` | `AlertTriaged`: cause, severity, confidence, the three summaries, source, model |
+| `coldchain.triage.excursion-dlt.v1` | triage → nobody | `shipmentId` | Feed messages triage can never process |
+| `coldchain.advisory.alert-dlt.v1` | API → nobody | `shipmentId` | Alert messages the API can never process |
+
+The internal endpoint is
+`GET /api/internal/v1/shipments/{shipmentId}/excursions/{excursionId}/context`, served by `shipment`.
+
+- It returns the excursion, the readings from thirty minutes before it opened to thirty minutes after
+  it closed, the frozen thresholds, the participation of the custody holder when it opened, the
+  minutes since the last accepted handoff, and the handoffs inside that window.
+- It accepts only the platform token, and the platform token is accepted nowhere else
+  ([ADR-011](adr/ADR-011-platform-credential-for-service-calls.md)).
+- It is left out of the published OpenAPI document and out of the cluster's public route.
+
+Triage owns three tables in its own database:
+
+- `inbox_event` — every feed event received, keyed by `eventId`;
+- `excursion_alert` — its working copy of each alert, with the provenance of the triage;
+- `event_publication` — its outbox.
+
+The API never reads them.
+
+### Rules
+
+- Delivery is at-least-once in both directions. Triage deduplicates by `eventId`; `advisory` keeps the
+  newest triage per excursion.
+- An alert always goes out. Without the API, triage classifies without context; without the model, it
+  falls back to rules. `source` and `context_available` say which.
+- The model receives measurements, the frozen thresholds and the participation of the custody holder,
+  never a name, an email or an identifier.
+- Nothing is written to Kafka inside a database transaction, on either side: both services publish
+  through an outbox.
 
 ---
 

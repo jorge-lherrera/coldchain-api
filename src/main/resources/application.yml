@@ -1,13 +1,31 @@
 spring:
   application:
     name: coldchain-api
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      auto-offset-reset: earliest
+    listener:
+      ack-mode: record
   threads:
     virtual:
       enabled: true
   main:
     banner-mode: off
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   modulith:
     detection-strategy: explicitly-annotated
+    events:
+      completion-mode: delete
+      republish-outstanding-events-on-restart: true
+      staleness:
+        published: 1m
+        processing: 1m
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -64,7 +82,17 @@ coldchain:
     window: 1m
     trusted-proxies: []
 
+  platform:
+    client-id: ${PLATFORM_CLIENT_ID:}
+    client-secret-hash: ${PLATFORM_CLIENT_SECRET_HASH:}
+
+  advisory:
+    alert-topic: coldchain.triage.alert.v1
+    dead-letter-topic: coldchain.advisory.alert-dlt.v1
+    consumer-group: coldchain-api-advisory
+
 springdoc:
+  paths-to-exclude: /internal/**
   api-docs:
     enabled: false
     path: /v3/api-docs
@@ -74,6 +102,7 @@ springdoc:
 
 server:
   port: ${SERVER_PORT:8080}
+  shutdown: graceful
   servlet:
     context-path: /api
   error:
@@ -95,3 +124,6 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          include: readinessState,db

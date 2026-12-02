@@ -75,7 +75,9 @@ public class StorageProfileController {
 
     @PostMapping("/{profileId}/activation")
     @Operation(summary = "Activate a storage profile",
-            description = "From here on a product may point at it and a shipment may freeze it.")
+            description = "From here on a product may point at it and a shipment may freeze it. "
+                    + "Activating a later version retires the one before it and moves its products "
+                    + "onto the new one; a retired version never comes back.")
     @PreAuthorize("hasAuthority('SCOPE_CATALOG_WRITE')")
     public ResponseEntity<ApiResponse<StorageProfileResponse>> activate(@PathVariable UUID profileId) {
         return responses.respond(CatalogSuccessCode.PROFILE_ACTIVATED,
@@ -84,7 +86,8 @@ public class StorageProfileController {
 
     @PostMapping("/{profileId}/versions")
     @Operation(summary = "Clone a storage profile into its next version",
-            description = "The new version is born in DRAFT and the previous one is retired. This is "
+            description = "Only an active version is cloned. The new one is born in DRAFT while the "
+                    + "current one keeps serving shipments, until the new one is activated. This is "
                     + "the only way to change thresholds that shipments already copied.")
     @PreAuthorize("hasAuthority('SCOPE_CATALOG_WRITE')")
     public ResponseEntity<ApiResponse<StorageProfileResponse>> clone(@PathVariable UUID profileId) {

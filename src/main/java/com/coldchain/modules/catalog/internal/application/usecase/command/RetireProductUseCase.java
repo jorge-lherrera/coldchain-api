@@ -5,6 +5,7 @@ import com.coldchain.modules.catalog.internal.domain.repository.ProductRepositor
 import com.coldchain.modules.catalog.internal.exception.CatalogErrorCode;
 import com.coldchain.shared.annotation.UseCase;
 import com.coldchain.shared.exception.DomainException;
+import com.coldchain.shared.security.CurrentActor;
 import java.time.Clock;
 import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,16 +15,19 @@ public class RetireProductUseCase {
 
     private final ProductRepository products;
 
+    private final CurrentActor currentActor;
+
     private final Clock clock;
 
-    public RetireProductUseCase(ProductRepository products, Clock clock) {
+    public RetireProductUseCase(ProductRepository products, CurrentActor currentActor, Clock clock) {
         this.products = products;
+        this.currentActor = currentActor;
         this.clock = clock;
     }
 
     @Transactional
     public void execute(UUID productId) {
-        Product product = products.findById(productId)
+        Product product = products.findOwned(productId, currentActor.requireOrganizationId())
                 .orElseThrow(() -> DomainException.of(CatalogErrorCode.PRODUCT_NOT_FOUND));
         products.save(product.retire(clock.instant()));
     }

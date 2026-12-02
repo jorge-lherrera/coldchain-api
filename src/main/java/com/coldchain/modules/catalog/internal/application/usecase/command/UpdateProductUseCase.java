@@ -10,6 +10,8 @@ import com.coldchain.modules.catalog.internal.domain.repository.StorageProfileRe
 import com.coldchain.modules.catalog.internal.exception.CatalogErrorCode;
 import com.coldchain.shared.annotation.UseCase;
 import com.coldchain.shared.exception.DomainException;
+import com.coldchain.shared.security.CurrentActor;
+import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
@@ -21,18 +23,22 @@ public class UpdateProductUseCase {
 
     private final CatalogApiMapper mapper;
 
+    private final CurrentActor currentActor;
+
     public UpdateProductUseCase(ProductRepository products, StorageProfileRepository profiles,
-            CatalogApiMapper mapper) {
+            CatalogApiMapper mapper, CurrentActor currentActor) {
         this.products = products;
         this.profiles = profiles;
         this.mapper = mapper;
+        this.currentActor = currentActor;
     }
 
     @Transactional
     public ProductResult execute(UpdateProductCommand command) {
-        Product product = products.findById(command.productId())
+        UUID organizationId = currentActor.requireOrganizationId();
+        Product product = products.findOwned(command.productId(), organizationId)
                 .orElseThrow(() -> DomainException.of(CatalogErrorCode.PRODUCT_NOT_FOUND));
-        StorageProfile profile = profiles.findById(command.storageProfileId())
+        StorageProfile profile = profiles.findOwned(command.storageProfileId(), organizationId)
                 .orElseThrow(() -> DomainException.of(CatalogErrorCode.PROFILE_NOT_FOUND));
         if (!profile.usable()) {
             throw DomainException.of(CatalogErrorCode.PROFILE_NOT_USABLE);

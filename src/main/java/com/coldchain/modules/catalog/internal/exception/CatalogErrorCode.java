@@ -26,7 +26,13 @@ public enum CatalogErrorCode implements ErrorCode {
     INVALID_THRESHOLDS("error.catalog.invalid_thresholds", ErrorCategory.VALIDATION,
             "The thresholds do not describe a usable range"),
     INVALID_TIME_ZONE("error.catalog.invalid_time_zone", ErrorCategory.VALIDATION,
-            "A site keeps an IANA zone identifier, not an offset");
+            "A site keeps an IANA zone identifier, not an offset"),
+    PROFILE_RETIRED("error.catalog.profile_retired", ErrorCategory.BUSINESS_RULE,
+            "A retired storage profile cannot be activated or cloned again"),
+    PROFILE_STILL_DRAFT("error.catalog.profile_still_draft", ErrorCategory.BUSINESS_RULE,
+            "The storage profile is still a draft: edit it instead of cloning it"),
+    PROFILE_NEXT_VERSION_PENDING("error.catalog.profile_next_version_pending", ErrorCategory.CONFLICT,
+            "A newer version of this storage profile is already waiting as a draft");
 
     private final String messageKey;
 

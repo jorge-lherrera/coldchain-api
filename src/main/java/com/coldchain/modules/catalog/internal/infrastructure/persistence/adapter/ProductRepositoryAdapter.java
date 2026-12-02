@@ -7,6 +7,7 @@ import com.coldchain.modules.catalog.internal.infrastructure.persistence.mapper.
 import com.coldchain.shared.pagination.PageCriteria;
 import com.coldchain.shared.pagination.PagedResult;
 import com.coldchain.shared.pagination.SpringDataPaging;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -35,8 +36,16 @@ public class ProductRepositoryAdapter implements ProductRepository {
     }
 
     @Override
-    public Optional<Product> findById(UUID id) {
-        return products.findById(id).map(mapper::toDomain);
+    public Optional<Product> findOwned(UUID id, UUID organizationId) {
+        return products.findByIdAndOrganizationIdAndDeletedAtIsNull(id, organizationId)
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    public List<Product> findUsing(UUID storageProfileId) {
+        return products.findByStorageProfileIdAndDeletedAtIsNull(storageProfileId).stream()
+                .map(mapper::toDomain)
+                .toList();
     }
 
     @Override

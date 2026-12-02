@@ -8,6 +8,7 @@ import com.coldchain.modules.catalog.internal.domain.repository.StorageProfileRe
 import com.coldchain.modules.catalog.internal.exception.CatalogErrorCode;
 import com.coldchain.shared.annotation.UseCase;
 import com.coldchain.shared.exception.DomainException;
+import com.coldchain.shared.security.CurrentActor;
 import org.springframework.transaction.annotation.Transactional;
 
 @UseCase
@@ -17,14 +18,18 @@ public class UpdateStorageProfileUseCase {
 
     private final CatalogApiMapper mapper;
 
-    public UpdateStorageProfileUseCase(StorageProfileRepository profiles, CatalogApiMapper mapper) {
+    private final CurrentActor currentActor;
+
+    public UpdateStorageProfileUseCase(StorageProfileRepository profiles, CatalogApiMapper mapper,
+            CurrentActor currentActor) {
         this.profiles = profiles;
         this.mapper = mapper;
+        this.currentActor = currentActor;
     }
 
     @Transactional
     public StorageProfileResult execute(UpdateStorageProfileCommand command) {
-        StorageProfile profile = profiles.findById(command.profileId())
+        StorageProfile profile = profiles.findOwned(command.profileId(), currentActor.requireOrganizationId())
                 .orElseThrow(() -> DomainException.of(CatalogErrorCode.PROFILE_NOT_FOUND));
         if (!profile.editable()) {
             throw DomainException.of(CatalogErrorCode.PROFILE_IN_USE_CLONE_INSTEAD);

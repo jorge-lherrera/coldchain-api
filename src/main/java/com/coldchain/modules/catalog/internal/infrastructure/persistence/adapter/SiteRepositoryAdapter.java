@@ -35,8 +35,9 @@ public class SiteRepositoryAdapter implements SiteRepository {
     }
 
     @Override
-    public Optional<Site> findById(UUID id) {
-        return sites.findById(id).map(mapper::toDomain);
+    public Optional<Site> findOwned(UUID id, UUID organizationId) {
+        return sites.findByIdAndOrganizationIdAndDeletedAtIsNull(id, organizationId)
+                .map(mapper::toDomain);
     }
 
     @Override

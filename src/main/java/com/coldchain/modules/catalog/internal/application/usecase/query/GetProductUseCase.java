@@ -6,6 +6,7 @@ import com.coldchain.modules.catalog.internal.domain.repository.ProductRepositor
 import com.coldchain.modules.catalog.internal.exception.CatalogErrorCode;
 import com.coldchain.shared.annotation.UseCase;
 import com.coldchain.shared.exception.DomainException;
+import com.coldchain.shared.security.CurrentActor;
 import java.util.UUID;
 
 @UseCase
@@ -15,13 +16,17 @@ public class GetProductUseCase {
 
     private final CatalogApiMapper mapper;
 
-    public GetProductUseCase(ProductRepository products, CatalogApiMapper mapper) {
+    private final CurrentActor currentActor;
+
+    public GetProductUseCase(ProductRepository products, CatalogApiMapper mapper,
+            CurrentActor currentActor) {
         this.products = products;
         this.mapper = mapper;
+        this.currentActor = currentActor;
     }
 
     public ProductResult execute(UUID productId) {
-        return products.findById(productId).map(mapper::toResult)
+        return products.findOwned(productId, currentActor.requireOrganizationId()).map(mapper::toResult)
                 .orElseThrow(() -> DomainException.of(CatalogErrorCode.PRODUCT_NOT_FOUND));
     }
 }

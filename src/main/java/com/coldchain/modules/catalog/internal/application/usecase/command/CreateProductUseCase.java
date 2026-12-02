@@ -30,7 +30,7 @@ public class CreateProductUseCase {
 
     @Transactional
     public ProductResult execute(CreateProductCommand command) {
-        StorageProfile profile = profiles.findById(command.storageProfileId())
+        StorageProfile profile = profiles.findOwned(command.storageProfileId(), command.organizationId())
                 .orElseThrow(() -> DomainException.of(CatalogErrorCode.PROFILE_NOT_FOUND));
         if (!profile.usable()) {
             throw DomainException.of(CatalogErrorCode.PROFILE_NOT_USABLE);

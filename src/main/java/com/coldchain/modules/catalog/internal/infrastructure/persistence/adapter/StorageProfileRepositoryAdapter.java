@@ -7,6 +7,7 @@ import com.coldchain.modules.catalog.internal.infrastructure.persistence.mapper.
 import com.coldchain.shared.pagination.PageCriteria;
 import com.coldchain.shared.pagination.PagedResult;
 import com.coldchain.shared.pagination.SpringDataPaging;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -36,8 +37,17 @@ public class StorageProfileRepositoryAdapter implements StorageProfileRepository
     }
 
     @Override
-    public Optional<StorageProfile> findById(UUID id) {
-        return profiles.findById(id).map(mapper::toDomain);
+    public Optional<StorageProfile> findOwned(UUID id, UUID organizationId) {
+        return profiles.findByIdAndOrganizationIdAndDeletedAtIsNull(id, organizationId)
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    public List<StorageProfile> findVersionsOf(UUID organizationId, String code) {
+        return profiles.findByOrganizationIdAndCodeIgnoreCaseAndDeletedAtIsNull(organizationId, code)
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
     }
 
     @Override

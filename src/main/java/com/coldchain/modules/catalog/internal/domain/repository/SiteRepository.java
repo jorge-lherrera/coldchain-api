@@ -10,7 +10,7 @@ public interface SiteRepository {
 
     Site save(Site site);
 
-    Optional<Site> findById(UUID id);
+    Optional<Site> findOwned(UUID id, UUID organizationId);
 
     PagedResult<Site> findByOrganization(UUID organizationId, PageCriteria criteria);
 }

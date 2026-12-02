@@ -289,6 +289,22 @@ class ExcursionFeedIT {
     }
 
     @Test
+    void anEventTheDomainRefusesIsDeadLetteredAtOnceAndTheNextOneStillArrives() {
+        UUID shipment = UUID.randomUUID();
+        UUID impossibleEvent = UUID.randomUUID();
+        UUID excursion = UUID.randomUUID();
+
+        publish(shipment, closed(impossibleEvent, shipment, UUID.randomUUID(), -5));
+        publish(shipment, opened(UUID.randomUUID(), shipment, excursion, "9.50"));
+
+        awaitAlert(excursion);
+        assertThat(readUntil(DEAD_LETTER_TOPIC, value -> value.contains(impossibleEvent.toString())))
+                .describedAs("an excursion that lasted minus five minutes will never be processed, so "
+                        + "retrying it only holds back the shipment's next event")
+                .anySatisfy(record -> assertThat(record.value()).contains(impossibleEvent.toString()));
+    }
+
+    @Test
     void anEventReceivedButNeverProcessedIsTriagedWhenKafkaRedeliversIt() {
         UUID shipment = UUID.randomUUID();
         UUID excursion = UUID.randomUUID();

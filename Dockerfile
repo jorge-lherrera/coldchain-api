@@ -16,10 +16,7 @@ RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
 
 FROM eclipse-temurin:25.0.4_7-jre-noble AS runtime
 
-RUN apt-get update \
- && apt-get install --yes --no-install-recommends curl \
- && rm -rf /var/lib/apt/lists/* \
- && groupadd --system --gid 10001 coldchain \
+RUN groupadd --system --gid 10001 coldchain \
  && useradd --system --uid 10001 --gid coldchain --no-create-home --shell /usr/sbin/nologin coldchain
 
 WORKDIR /opt/coldchain
@@ -34,6 +31,6 @@ USER coldchain
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=60s --retries=10 \
-    CMD curl --fail --silent --show-error http://localhost:8080/api/actuator/health/readiness || exit 1
+    CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/actuator/health/readiness HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
 
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:+ExitOnOutOfMemoryError", "-jar", "application.jar"]

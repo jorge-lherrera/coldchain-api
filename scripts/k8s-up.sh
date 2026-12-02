@@ -111,6 +111,9 @@ done
 k create secret generic coldchain-credentials -n "$NAMESPACE" "${literals[@]}" \
     --dry-run=client --output=yaml \
     | k apply -f -
+CONFIG_CHECKSUM="$(printf '%s\n' "${literals[@]}" \
+    | cat - deploy/k8s/base/api/configmap.yaml deploy/k8s/base/triage/configmap.yaml \
+    | sha256sum | cut -c1-16)"
 
 step '5 · The manifests, with the images of this build'
 k kustomize deploy/k8s/overlays/local > "$PINNED/overlay.yaml"
@@ -124,6 +127,20 @@ images:
     newTag: $API_TAG
   - name: coldchain-triage
     newTag: $TRIAGE_TAG
+patches:
+  - target:
+      kind: Deployment
+      name: api|triage
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: configured
+      spec:
+        template:
+          metadata:
+            annotations:
+              coldchain.dev/config-checksum: "$CONFIG_CHECKSUM"
 EOF
 k apply --server-side --force-conflicts -k "$PINNED"
 

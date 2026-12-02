@@ -72,13 +72,17 @@ await_advice() {
     local token="$1" waited=0 alerts
     while true; do
         alerts="$(data GET "/v1/shipments/$shipment_id/alerts" "$token")"
-        if [ "$(jq '[.[] | select(.contextAvailable)] | length' <<< "$alerts")" -gt 0 ] \
-            || { [ "$waited" -ge 30 ] && [ "$(jq 'length' <<< "$alerts")" -gt 0 ]; }; then
-            printf '%s' "$alerts"
+        if [ "$(jq '[.[] | select(.contextAvailable)] | length' <<< "$alerts")" -gt 0 ]; then
+            jq -c '[.[] | select(.contextAvailable)]' <<< "$alerts"
             return
         fi
         if [ "$waited" -ge 90 ]; then
-            printf '\nNo advice arrived for the shipment. Is the triage service running?\n' >&2
+            if [ "$(jq 'length' <<< "$alerts")" -gt 0 ]; then
+                printf '\nAdvice arrived, but triage never read the context of the excursion. Are the\n' >&2
+                printf 'PLATFORM_* credentials in .env: the hash for the API, the secret for triage?\n' >&2
+            else
+                printf '\nNo advice arrived for the shipment. Is the triage service running?\n' >&2
+            fi
             exit 1
         fi
         sleep 2
@@ -190,12 +194,9 @@ dispatched="$(data POST "/v1/shipments/$shipment_id/dispatch" "$laboratory_token
     "$(jq -cn --arg device "$device_id" '{deviceId: $device}')")"
 dispatched_at="$(jq -r '.dispatchedAt' <<< "$dispatched" | sed -E 's/\.[0-9]+Z$/Z/')"
 dispatched_epoch="$(jq -rn --arg moment "$dispatched_at" '$moment | fromdateiso8601')"
-request POST "/v1/devices/$device_id/assignment" "$laboratory_token" "$(jq -cn \
-    --arg shipment "$shipment_id" --arg attachedAt "$dispatched_at" \
-    '{shipmentId: $shipment, minCelsius: 2.00, maxCelsius: 8.00, attachedAt: $attachedAt}')" \
-    > /dev/null
 told "$(jq -r '.reference' <<< "$dispatched") is $(jq -r '.status' <<< "$dispatched"), \
-thresholds frozen at dispatch"
+thresholds frozen at dispatch: $(jq -r '"\(.thresholds.minCelsius) – \(.thresholds.maxCelsius) °C"' <<< "$dispatched")"
+told "the dispatch attached the sensor with those thresholds; nothing else opens its window"
 
 step '4 · Custody changes hands with a single-use code'
 handoff="$(data POST "/v1/shipments/$shipment_id/handoffs" "$laboratory_token" "$(jq -cn \
@@ -206,7 +207,7 @@ accepted="$(data POST "/v1/shipments/$shipment_id/handoffs/acceptance" "$carrier
 told "the carrier now holds it: $(jq -r '.currentCustodianOrganizationId' <<< "$accepted")"
 
 step '5 · The gateway pushes the journey, and then pushes it again'
-readings="$(series "$dispatched_epoch")"
+readings="$(series "$((dispatched_epoch + 1))")"
 batch="$(data POST /v1/telemetry/batches "$laboratory_token" "$(jq -cn \
     --arg device "$device_id" --arg key "demo-$RUN" --argjson readings "$readings" \
     '{deviceId: $device, idempotencyKey: $key, readings: $readings}')")"

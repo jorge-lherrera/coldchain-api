@@ -78,6 +78,7 @@ jobs:
             echo "TRIAGE_DB_NAME=triage"
             echo "TRIAGE_DB_USERNAME=triage"
             echo "TRIAGE_DB_PASSWORD=$(openssl rand -hex 16)"
+            grep '^PLATFORM_' .env.example
           } > .env
       - name: raise the whole stack
         run: docker compose up -d --build --wait

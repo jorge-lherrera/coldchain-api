@@ -24,7 +24,7 @@ services:
       retries: 12
       start_period: 20s
   oracle:
-    image: gvenzl/oracle-free:23-slim-faststart
+    image: gvenzl/oracle-free:23-slim-faststart@sha256:cebd977833411a42170777d8e9ccf616a028a2bb137ae96498354ab6c7510268
     container_name: coldchain-oracle
     ports:
       - "${ORACLE_PORT:-1521}:1521"

@@ -20,7 +20,6 @@ public final class VerdictCalculator {
         List<FindingDraft> findings = new ArrayList<>();
         BigDecimal coverage = coverageOf(input);
         long cumulative = input.excursions().stream()
-                .filter(ExcursionFact::closed)
                 .mapToLong(ExcursionFact::durationMinutes)
                 .sum();
         long longest = input.excursions().stream()

@@ -24,10 +24,8 @@ import com.coldchain.modules.shipment.api.dto.DispatchShipmentCommand;
 import com.coldchain.modules.shipment.api.dto.ShipmentLineCommand;
 import com.coldchain.modules.shipment.api.dto.ShipmentResult;
 import com.coldchain.modules.telemetry.api.TelemetryApi;
-import com.coldchain.modules.telemetry.api.dto.AssignDeviceCommand;
 import com.coldchain.modules.telemetry.api.dto.DeviceResult;
 import com.coldchain.modules.telemetry.api.dto.IngestBatchCommand;
-import com.coldchain.modules.telemetry.api.dto.MonitoringThresholds;
 import com.coldchain.modules.telemetry.api.dto.ReadingCommand;
 import com.coldchain.modules.telemetry.api.dto.RegisterDeviceCommand;
 import java.math.BigDecimal;
@@ -65,7 +63,6 @@ class ComplianceCertificateIT {
         RegisterOrganizationResult organization = organization();
         DeviceResult device = device(organization);
         ShipmentResult shipment = dispatched(organization, device);
-        monitor(organization, device, shipment);
         ingest(organization, device, steady(shipment.dispatchedAt()));
 
         CertificateResult certificate = ActingAs.user(organization.administratorId(),
@@ -83,7 +80,6 @@ class ComplianceCertificateIT {
         RegisterOrganizationResult organization = organization();
         DeviceResult device = device(organization);
         ShipmentResult shipment = dispatched(organization, device);
-        monitor(organization, device, shipment);
         ingest(organization, device, withLongExcursion(shipment.dispatchedAt()));
 
         CertificateResult certificate = ActingAs.user(organization.administratorId(),
@@ -102,7 +98,6 @@ class ComplianceCertificateIT {
         RegisterOrganizationResult organization = organization();
         DeviceResult device = device(organization);
         ShipmentResult shipment = dispatched(organization, device);
-        monitor(organization, device, shipment);
 
         CertificateResult certificate = ActingAs.user(organization.administratorId(),
                 organization.organizationId(),
@@ -121,7 +116,6 @@ class ComplianceCertificateIT {
         RegisterOrganizationResult organization = organization();
         DeviceResult device = device(organization);
         ShipmentResult shipment = dispatched(organization, device);
-        monitor(organization, device, shipment);
         ingest(organization, device, steady(shipment.dispatchedAt()));
 
         CertificateResult first = ActingAs.user(organization.administratorId(),
@@ -170,13 +164,6 @@ class ComplianceCertificateIT {
         return telemetry.registerDevice(new RegisterDeviceCommand(organization.organizationId(),
                 "SN-" + UUID.randomUUID().toString().substring(0, 8), "Tag-1", "1.4.2", 300,
                 start().minus(30, ChronoUnit.DAYS)));
-    }
-
-    private void monitor(RegisterOrganizationResult organization, DeviceResult device,
-            ShipmentResult shipment) {
-        telemetry.assignDevice(new AssignDeviceCommand(device.id(), shipment.id(),
-                new MonitoringThresholds(new BigDecimal("2.00"), new BigDecimal("8.00")),
-                shipment.dispatchedAt()));
     }
 
     private ShipmentResult dispatched(RegisterOrganizationResult organization, DeviceResult device) {

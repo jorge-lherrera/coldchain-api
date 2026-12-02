@@ -70,7 +70,7 @@ public class IssueCertificateUseCase {
 
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         Instant from = shipment.dispatchedAt();
-        SeriesResult series = telemetry.seriesOf(shipmentId, organizationId);
+        SeriesResult series = telemetry.seriesOf(shipment.id());
         Instant to = evaluatedTo(shipment.closedAt() == null ? now : shipment.closedAt(), series);
         Evaluation evaluation = VerdictCalculator.evaluate(new EvaluationInput(
                 shipment.thresholds().minCelsius(),
@@ -80,7 +80,7 @@ public class IssueCertificateUseCase {
                 shipment.thresholds().minCoveragePercent(),
                 from, to,
                 samplingIntervalOf(shipment),
-                series.points().size(),
+                readingsWithin(series, from, to),
                 calibrationValid(shipment, to),
                 shipment.deviceId() != null,
                 factsOf(series)));
@@ -94,12 +94,19 @@ public class IssueCertificateUseCase {
         evaluation.findings().forEach(draft -> findings.add(Finding.createNew(certificateId,
                 draft.code(), draft.severity(), draft.excursionId(), draft.detail())));
 
-        Certificate issued = Certificate.issue(organizationId, shipmentId, version,
+        Certificate issued = Certificate.issue(shipment.organizationId(), shipmentId, version,
                 evaluation.verdict(), evaluation.coveragePercent(),
                 evaluation.cumulativeExcursionMinutes(), evaluation.longestExcursionMinutes(),
                 snapshot, from, to, now,
                 digestOf(shipmentId, version, evaluation.verdict().name(), snapshot, now), findings);
         return mapper.toResult(certificates.save(rebuild(issued, findings)));
+    }
+
+    private static int readingsWithin(SeriesResult series, Instant from, Instant to) {
+        return (int) series.points().stream()
+                .map(point -> point.measuredAt())
+                .filter(measured -> !measured.isBefore(from) && !measured.isAfter(to))
+                .count();
     }
 
     private static Instant evaluatedTo(Instant closing, SeriesResult series) {

@@ -97,17 +97,27 @@ class VerdictCalculatorTest {
     }
 
     @Test
-    void anExcursionStillOpenAtTheEndCountsTowardsTheLongestButNotTheTotal() {
+    void anExcursionStillOpenAtTheEndCountsWhatItHasLastedSoFar() {
+        Evaluation evaluation = VerdictCalculator.evaluate(input(A_FULL_SERIES,
+                List.of(excursion(25, true), excursion(25, true), excursion(25, true),
+                        excursion(25, true), excursion(25, true, false))));
+
+        assertThat(evaluation.cumulativeExcursionMinutes())
+                .describedAs("a shipment delivered still out of band spent every measured minute of "
+                        + "that last stretch out of band; leaving it out turns a failure into a deviation")
+                .isEqualTo(125);
+        assertThat(evaluation.longestExcursionMinutes()).isEqualTo(25);
+        assertThat(evaluation.verdict()).isEqualTo(Verdict.FAIL);
+    }
+
+    @Test
+    void anOpenExcursionLongerThanASingleOneMayBeFailsOnItsOwn() {
         Evaluation evaluation = VerdictCalculator.evaluate(
                 input(A_FULL_SERIES, List.of(excursion(40, true, false))));
 
-        assertThat(evaluation.cumulativeExcursionMinutes())
-                .describedAs("an excursion nobody saw end has no duration to add up yet")
-                .isZero();
+        assertThat(evaluation.cumulativeExcursionMinutes()).isEqualTo(40);
         assertThat(evaluation.longestExcursionMinutes()).isEqualTo(40);
-        assertThat(evaluation.verdict())
-                .describedAs("it is already longer than a single excursion may be")
-                .isEqualTo(Verdict.FAIL);
+        assertThat(evaluation.verdict()).isEqualTo(Verdict.FAIL);
     }
 
     @Test

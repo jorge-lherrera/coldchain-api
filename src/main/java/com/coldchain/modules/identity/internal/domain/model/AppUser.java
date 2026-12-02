@@ -70,6 +70,17 @@ public final class AppUser {
                 UserStatus.ACTIVE, null, null, lastLoginAt, lockVersion);
     }
 
+    public AppUser reinvite(String newFullName, String newActivationTokenHash,
+            Instant newActivationExpiresAt) {
+        return new AppUser(id, organizationId, email, null, newFullName, UserStatus.INVITED,
+                Objects.requireNonNull(newActivationTokenHash), Objects.requireNonNull(newActivationExpiresAt),
+                lastLoginAt, lockVersion);
+    }
+
+    public boolean invitationLapsedAt(Instant when) {
+        return status == UserStatus.INVITED && activationExpiredAt(when);
+    }
+
     public AppUser suspend() {
         return new AppUser(id, organizationId, email, passwordHash, fullName, UserStatus.SUSPENDED,
                 activationTokenHash, activationExpiresAt, lastLoginAt, lockVersion);

@@ -7,6 +7,7 @@ import com.coldchain.modules.identity.internal.infrastructure.persistence.mapper
 import com.coldchain.shared.pagination.PageCriteria;
 import com.coldchain.shared.pagination.PagedResult;
 import com.coldchain.shared.pagination.SpringDataPaging;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -36,6 +37,16 @@ public class AppUserRepositoryAdapter implements AppUserRepository {
     @Override
     public Optional<AppUser> findById(UUID id) {
         return repository.findById(id).map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<AppUser> findMember(UUID id, UUID organizationId) {
+        return repository.findByIdAndOrganizationId(id, organizationId).map(mapper::toDomain);
+    }
+
+    @Override
+    public void recordLogin(UUID id, Instant when) {
+        repository.recordLogin(id, when);
     }
 
     @Override

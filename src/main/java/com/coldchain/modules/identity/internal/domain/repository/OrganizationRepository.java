@@ -10,5 +10,7 @@ public interface OrganizationRepository {
 
     Optional<Organization> findById(UUID id);
 
+    void lock(UUID id);
+
     Optional<Organization> findByTaxId(String taxId);
 }

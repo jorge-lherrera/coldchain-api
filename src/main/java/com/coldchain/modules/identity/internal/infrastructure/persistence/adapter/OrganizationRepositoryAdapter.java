@@ -37,6 +37,11 @@ public class OrganizationRepositoryAdapter implements OrganizationRepository {
     }
 
     @Override
+    public void lock(UUID id) {
+        repository.findLockedById(id);
+    }
+
+    @Override
     public Optional<Organization> findByTaxId(String taxId) {
         return repository.findByTaxId(taxId).map(mapper::toDomain);
     }

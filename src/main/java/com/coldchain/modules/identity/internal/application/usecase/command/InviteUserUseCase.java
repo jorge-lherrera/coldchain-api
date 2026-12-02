@@ -18,6 +18,7 @@ import com.coldchain.shared.exception.DomainException;
 import com.coldchain.shared.security.CurrentActor;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,18 +58,30 @@ public class InviteUserUseCase {
     public InviteUserResult execute(InviteUserCommand command) {
         organizations.findById(command.organizationId())
                 .orElseThrow(() -> DomainException.of(IdentityErrorCode.ORGANIZATION_NOT_FOUND));
-        if (users.findByEmail(command.email()).isPresent()) {
-            throw DomainException.of(IdentityErrorCode.EMAIL_ALREADY_REGISTERED);
-        }
+        Instant now = clock.instant();
+        Optional<AppUser> lapsed = users.findByEmail(command.email())
+                .map(existing -> requireLapsedInvitation(existing, command, now));
         Role role = roles.findByCode(command.role())
                 .orElseThrow(() -> DomainException.of(IdentityErrorCode.ROLE_NOT_FOUND));
         IssuedSecret activation = tokens.issue();
-        Instant expiresAt = clock.instant().plus(tokens.activationLifetime());
-        AppUser invited = users.save(AppUser.invite(command.organizationId(), command.email(),
-                command.fullName(), activation.fingerprint(), expiresAt));
+        Instant expiresAt = now.plus(tokens.activationLifetime());
+        AppUser invited = users.save(lapsed
+                .map(previous -> previous.reinvite(command.fullName(), activation.fingerprint(), expiresAt))
+                .orElseGet(() -> AppUser.invite(command.organizationId(), command.email(),
+                        command.fullName(), activation.fingerprint(), expiresAt)));
+        roles.findRolesOf(invited.id()).forEach(stale -> roles.revoke(invited.id(), stale.id()));
         roles.grant(RoleGrant.of(invited.id(), role.id(), currentActor.id().orElse(null), clock.instant()));
         events.publishEvent(new UserInvited(command.organizationId(), identityActor.type(),
                 identityActor.id(), invited.id(), command.role(), clock.instant()));
         return new InviteUserResult(invited.id(), invited.email(), activation.plainToken(), expiresAt);
+    }
+
+    private static AppUser requireLapsedInvitation(AppUser existing, InviteUserCommand command,
+            Instant now) {
+        if (!existing.organizationId().equals(command.organizationId())
+                || !existing.invitationLapsedAt(now)) {
+            throw DomainException.of(IdentityErrorCode.EMAIL_ALREADY_REGISTERED);
+        }
+        return existing;
     }
 }

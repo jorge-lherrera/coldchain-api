@@ -44,7 +44,7 @@ public class AssignRoleUseCase {
 
     @Transactional
     public RoleGrantResult execute(AssignRoleCommand command) {
-        AppUser user = users.findById(command.userId())
+        AppUser user = users.findMember(command.userId(), currentActor.requireOrganizationId())
                 .orElseThrow(() -> DomainException.of(IdentityErrorCode.USER_NOT_FOUND));
         Role role = roles.findByCode(command.role())
                 .orElseThrow(() -> DomainException.of(IdentityErrorCode.ROLE_NOT_FOUND));

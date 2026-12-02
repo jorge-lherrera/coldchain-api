@@ -64,7 +64,12 @@ public class AuthenticateUseCase {
 
     @Transactional
     public TokenResult execute(AuthenticateCommand command) {
-        Optional<AppUser> candidate = users.findByEmail(command.email());
+        Optional<AppUser> candidate = users.findByEmail(command.email())
+                .filter(found -> found.passwordHash() != null);
+        if (candidate.isEmpty()) {
+            hasher.hash(command.password());
+            throw DomainException.of(IdentityErrorCode.INVALID_CREDENTIALS);
+        }
         AppUser user = candidate
                 .filter(found -> hasher.matches(command.password(), found.passwordHash()))
                 .orElseThrow(() -> DomainException.of(IdentityErrorCode.INVALID_CREDENTIALS));
@@ -77,7 +82,7 @@ public class AuthenticateUseCase {
             throw DomainException.of(IdentityErrorCode.ORGANIZATION_SUSPENDED);
         }
         Instant now = clock.instant();
-        users.save(user.recordLogin(now));
+        users.recordLogin(user.id(), now);
         Set<Scope> scopes = roles.findScopesOf(user.id());
         IssuedSecret refresh = tokens.issue();
         refreshTokens.save(RefreshToken.openFamily(organization.id(), user.id(), refresh.fingerprint(), now,

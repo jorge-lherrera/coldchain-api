@@ -8,6 +8,7 @@ public record PlatformClientProperties(String clientId, String clientSecretHash)
     private static final String ARGON2ID_PREFIX = "$argon2id$";
 
     public PlatformClientProperties {
+        clientSecretHash = unquoted(clientSecretHash);
         boolean named = clientId != null && !clientId.isBlank();
         boolean hashed = clientSecretHash != null && !clientSecretHash.isBlank();
         if (named != hashed) {
@@ -18,6 +19,13 @@ public record PlatformClientProperties(String clientId, String clientSecretHash)
             throw new IllegalStateException(
                     "coldchain.platform.client-secret-hash takes the Argon2id hash of the secret, never the secret");
         }
+    }
+
+    private static String unquoted(String value) {
+        if (value != null && value.length() >= 2 && value.startsWith("'") && value.endsWith("'")) {
+            return value.substring(1, value.length() - 1);
+        }
+        return value;
     }
 
     public boolean configured() {

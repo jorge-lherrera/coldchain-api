@@ -6,3 +6,4 @@ data:
   SPRING_PROFILES_ACTIVE: demo
   DB_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
   KAFKA_BOOTSTRAP_SERVERS: coldchain-kafka-bootstrap:9092
+  RATE_LIMIT_TRUSTED_PROXIES: 10.244.0.0/16

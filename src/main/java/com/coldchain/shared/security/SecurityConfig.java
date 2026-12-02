@@ -33,6 +33,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
@@ -69,6 +70,8 @@ public class SecurityConfig {
 
     private static final String INTERNAL_ROUTES = "/internal/**";
 
+    private static final String INGESTION_ROUTE = "/v1/telemetry/batches";
+
     private static final AuthenticationTrustResolver TRUST = new AuthenticationTrustResolverImpl();
 
     private final String jwtSecret;
@@ -99,6 +102,8 @@ public class SecurityConfig {
                         .anyRequest().access(onlyOrganizationTokens()))
                 .addFilterBefore(new RateLimitFilter(publicRouteMatcher(), rateLimitProperties,
                         clientAddress, problemErrorResponder), SecurityContextHolderFilter.class)
+                .addFilterAfter(RateLimitFilter.perCaller(ingestionMatcher(), rateLimitProperties,
+                        problemErrorResponder), BearerTokenAuthenticationFilter.class)
                 .build();
     }
 
@@ -144,6 +149,10 @@ public class SecurityConfig {
     private static boolean fromThePlatform(Authentication authentication) {
         return authentication.getPrincipal() instanceof Jwt token
                 && TokenClaims.PLATFORM_ACTOR.equals(token.getClaimAsString(TokenClaims.ACTOR_TYPE));
+    }
+
+    private static RequestMatcher ingestionMatcher() {
+        return PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, INGESTION_ROUTE);
     }
 
     private static RequestMatcher publicRouteMatcher() {

@@ -50,11 +50,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ProblemDetail> onAuthenticationFailure(AuthenticationException exception,
             HttpServletRequest request) {
+        LOG.warn(LogMessages.DENIED_UNAUTHENTICATED, request.getMethod(), request.getRequestURI(),
+                CoreErrorCode.NOT_AUTHENTICATED.messageKey());
         return respond(CoreErrorCode.NOT_AUTHENTICATED, exception.getMessage(), request);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ProblemDetail> onAccessDenied(AccessDeniedException exception, HttpServletRequest request) {
+        LOG.warn(LogMessages.DENIED_SCOPE, request.getMethod(), request.getRequestURI(),
+                CoreErrorCode.NOT_AUTHORIZED.messageKey());
         return respond(CoreErrorCode.NOT_AUTHORIZED, exception.getMessage(), request);
     }
 

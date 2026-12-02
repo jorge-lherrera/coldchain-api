@@ -5,6 +5,7 @@ import java.util.UUID;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -18,6 +19,21 @@ public class SecurityAuditorAware implements AuditorAware<UUID> {
         if (authentication == null || !authentication.isAuthenticated()) {
             return Optional.of(SYSTEM);
         }
-        return Optional.of(authentication.getPrincipal() instanceof UUID actor ? actor : SYSTEM);
+        return Optional.of(switch (authentication.getPrincipal()) {
+            case UUID actor -> actor;
+            case Jwt token -> subjectOf(token);
+            default -> SYSTEM;
+        });
+    }
+
+    private static UUID subjectOf(Jwt token) {
+        if (token.getSubject() == null) {
+            return SYSTEM;
+        }
+        try {
+            return UUID.fromString(token.getSubject());
+        } catch (IllegalArgumentException notAnActor) {
+            return SYSTEM;
+        }
     }
 }

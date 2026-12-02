@@ -79,8 +79,9 @@ coldchain:
   rate-limit:
     enabled: true
     capacity: 20
+    ingestion-capacity: 120
     window: 1m
-    trusted-proxies: []
+    trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:}
 
   platform:
     client-id: ${PLATFORM_CLIENT_ID:}

@@ -193,6 +193,10 @@ class SecurityPostureArchTest {
                 .describedAs("the limited routes are the public ones, so a new public route gets a limit")
                 .contains("new RateLimitFilter(publicRouteMatcher()")
                 .contains("PUBLIC_ROUTES.stream()");
+        assertThat(securityConfig)
+                .describedAs("ingestion is limited per caller, after the token says who the caller is")
+                .contains("RateLimitFilter.perCaller(ingestionMatcher()")
+                .contains("BearerTokenAuthenticationFilter.class");
 
         String matcher = SourceTree.blockAt(securityConfig, "private static RequestMatcher publicRouteMatcher()");
         assertThat(matcher)
@@ -356,6 +360,13 @@ class SecurityPostureArchTest {
         assertThat(responder)
                 .describedAs("a call with no credentials and a call with the wrong scope are two "
                         + "different facts, and the log has to tell them apart")
+                .contains("LogMessages.DENIED_UNAUTHENTICATED")
+                .contains("LogMessages.DENIED_SCOPE");
+        String advice = SourceTree.read(SourceTree.find("GlobalExceptionHandler", SourceTree.MAIN)
+                .orElseThrow());
+        assertThat(advice)
+                .describedAs("a scope refused on the method lands in the advice, not in the filter "
+                        + "chain, and it is still a denial the log has to keep")
                 .contains("LogMessages.DENIED_UNAUTHENTICATED")
                 .contains("LogMessages.DENIED_SCOPE");
         assertThat(responder)

@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public record AssignDeviceRequest(
         @NotNull UUID shipmentId,
-        @NotNull BigDecimal minCelsius,
-        @NotNull BigDecimal maxCelsius,
-        @NotNull Instant attachedAt) {
+        BigDecimal minCelsius,
+        BigDecimal maxCelsius,
+        Instant attachedAt) {
 }

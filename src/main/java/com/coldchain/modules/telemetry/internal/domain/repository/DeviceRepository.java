@@ -12,5 +12,7 @@ public interface DeviceRepository {
 
     Optional<Device> findById(UUID id);
 
+    Optional<Device> findOwned(UUID id, UUID organizationId);
+
     PagedResult<Device> findByOrganization(UUID organizationId, PageCriteria criteria);
 }

@@ -11,4 +11,6 @@ public interface DeviceAssignmentJpaRepository extends JpaRepository<DeviceAssig
     List<DeviceAssignmentJpaEntity> findByDeviceIdOrderByAttachedAtAsc(UUID deviceId);
 
     Optional<DeviceAssignmentJpaEntity> findByDeviceIdAndDetachedAtIsNull(UUID deviceId);
+
+    List<DeviceAssignmentJpaEntity> findByShipmentIdAndDetachedAtIsNull(UUID shipmentId);
 }

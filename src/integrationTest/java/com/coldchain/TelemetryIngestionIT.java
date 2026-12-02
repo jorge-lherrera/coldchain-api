@@ -172,7 +172,7 @@ class TelemetryIngestionIT {
         DeviceResult device = telemetry.registerDevice(new RegisterDeviceCommand(organization,
                 "SN-" + UUID.randomUUID().toString().substring(0, 8), "Tag-1", "1.4.2", 300,
                 START.minus(30, ChronoUnit.DAYS)));
-        telemetry.assignDevice(new AssignDeviceCommand(device.id(), shipment, FRIDGE, START));
+        telemetry.openMonitoring(new AssignDeviceCommand(device.id(), shipment, FRIDGE, START));
         return device;
     }
 

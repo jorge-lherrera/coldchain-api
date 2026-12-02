@@ -44,4 +44,11 @@ public class DeviceAssignmentRepositoryAdapter implements DeviceAssignmentReposi
     public Optional<DeviceAssignment> findOpen(UUID deviceId) {
         return assignments.findByDeviceIdAndDetachedAtIsNull(deviceId).map(mapper::toDomain);
     }
+
+    @Override
+    public List<DeviceAssignment> findOpenOfShipment(UUID shipmentId) {
+        return assignments.findByShipmentIdAndDetachedAtIsNull(shipmentId).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
 }

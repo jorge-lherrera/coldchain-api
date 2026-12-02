@@ -23,15 +23,9 @@ public class QuerySeriesUseCase {
         this.mapper = mapper;
     }
 
-    public SeriesResult execute(UUID shipmentId, UUID organizationId) {
+    public SeriesResult execute(UUID shipmentId) {
         return new SeriesResult(shipmentId,
-                readings.findOfShipment(shipmentId).stream()
-                        .filter(reading -> reading.organizationId().equals(organizationId))
-                        .map(mapper::toPoint)
-                        .toList(),
-                excursions.findOfShipment(shipmentId).stream()
-                        .filter(excursion -> excursion.organizationId().equals(organizationId))
-                        .map(mapper::toResult)
-                        .toList());
+                readings.findOfShipment(shipmentId).stream().map(mapper::toPoint).toList(),
+                excursions.findOfShipment(shipmentId).stream().map(mapper::toResult).toList());
     }
 }

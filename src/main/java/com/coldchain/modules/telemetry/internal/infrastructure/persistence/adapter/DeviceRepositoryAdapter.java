@@ -36,6 +36,11 @@ public class DeviceRepositoryAdapter implements DeviceRepository {
     }
 
     @Override
+    public Optional<Device> findOwned(UUID id, UUID organizationId) {
+        return devices.findByIdAndOrganizationId(id, organizationId).map(mapper::toDomain);
+    }
+
+    @Override
     public Optional<Device> findById(UUID id) {
         return devices.findById(id).map(mapper::toDomain);
     }

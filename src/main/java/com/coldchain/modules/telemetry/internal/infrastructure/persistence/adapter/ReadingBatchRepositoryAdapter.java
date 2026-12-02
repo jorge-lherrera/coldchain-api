@@ -5,6 +5,8 @@ import com.coldchain.modules.telemetry.internal.domain.repository.ReadingBatchRe
 import com.coldchain.modules.telemetry.internal.infrastructure.persistence.jpa.ReadingBatchJpaRepository;
 import com.coldchain.modules.telemetry.internal.infrastructure.persistence.mapper.TelemetryPersistenceMapper;
 import java.util.Optional;
+import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -22,12 +24,17 @@ public class ReadingBatchRepositoryAdapter implements ReadingBatchRepository {
 
     @Override
     public ReadingBatch save(ReadingBatch batch) {
-        batches.saveAndFlush(mapper.toEntity(batch));
+        try {
+            batches.saveAndFlush(mapper.toEntity(batch));
+        } catch (DataIntegrityViolationException cause) {
+            throw TelemetryConstraintTranslation.translate(cause);
+        }
         return batch;
     }
 
     @Override
-    public Optional<ReadingBatch> findByIdempotencyKey(String idempotencyKey) {
-        return batches.findByIdempotencyKey(idempotencyKey).map(mapper::toDomain);
+    public Optional<ReadingBatch> findByIdempotencyKey(UUID organizationId, String idempotencyKey) {
+        return batches.findByOrganizationIdAndIdempotencyKey(organizationId, idempotencyKey)
+                .map(mapper::toDomain);
     }
 }

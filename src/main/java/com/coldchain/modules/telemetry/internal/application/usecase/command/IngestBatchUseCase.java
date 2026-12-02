@@ -65,7 +65,8 @@ public class IngestBatchUseCase {
 
     @Transactional
     public IngestBatchResult execute(IngestBatchCommand command) {
-        Optional<ReadingBatch> replayed = batches.findByIdempotencyKey(command.idempotencyKey());
+        Optional<ReadingBatch> replayed = batches.findByIdempotencyKey(command.organizationId(),
+                command.idempotencyKey());
         if (replayed.isPresent()) {
             ReadingBatch original = replayed.get();
             return new IngestBatchResult(original.id(), BatchStatus.REPLAYED, original.receivedCount(),
@@ -74,7 +75,7 @@ public class IngestBatchUseCase {
         if (command.readings().isEmpty()) {
             throw DomainException.of(TelemetryErrorCode.EMPTY_BATCH);
         }
-        Device device = devices.findById(command.deviceId())
+        Device device = devices.findOwned(command.deviceId(), command.organizationId())
                 .orElseThrow(() -> DomainException.of(TelemetryErrorCode.DEVICE_NOT_FOUND));
         if (!device.usable()) {
             throw DomainException.of(TelemetryErrorCode.DEVICE_NOT_USABLE);

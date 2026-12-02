@@ -12,4 +12,6 @@ public interface DeviceAssignmentRepository {
     List<DeviceAssignment> findWindowsOf(UUID deviceId);
 
     Optional<DeviceAssignment> findOpen(UUID deviceId);
+
+    List<DeviceAssignment> findOpenOfShipment(UUID shipmentId);
 }

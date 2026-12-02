@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -275,6 +276,10 @@ class HttpContractIT {
                 Map.of("shipmentId", shipmentId, "minCelsius", new BigDecimal("2.00"),
                         "maxCelsius", new BigDecimal("8.00"), "attachedAt", dispatchedAt), deviceId);
         expect(assignment, 201);
+        assertThat(assignment.headers().getFirst("Deprecation"))
+                .describedAs("the dispatch opens the window now; the old call says so before it goes")
+                .startsWith("@");
+        assertThat(assignment.headers().getFirst("Sunset")).isNotBlank();
 
         Answer joined = call(HttpMethod.POST, "/v1/shipments/{shipmentId}/participants", laboratory,
                 Map.of("participantOrganizationId", warehouseId, "participation", "CARRIER"),
@@ -312,6 +317,13 @@ class HttpContractIT {
         expect(series, 200);
         assertThat(data(series).get("points").size()).isEqualTo(12);
         assertThat(data(series).get("excursions").size()).isEqualTo(1);
+
+        Answer carriersView = call(HttpMethod.GET, "/v1/shipments/{shipmentId}/series", carrier, null,
+                shipmentId);
+        expect(carriersView, 200);
+        assertThat(data(carriersView).get("points").size())
+                .describedAs("every participant sees the same series, whoever's gateway sent it")
+                .isEqualTo(12);
 
         Answer alerts = call(HttpMethod.GET, "/v1/shipments/{shipmentId}/alerts", carrier, null, shipmentId);
         expect(alerts, 200);
@@ -366,10 +378,6 @@ class HttpContractIT {
                 null, shipmentId);
         expect(reissued, 201);
         assertThat(data(reissued).get("version").asInt()).isEqualTo(2);
-
-        Answer detachment = call(HttpMethod.DELETE, "/v1/devices/{deviceId}/assignment", laboratory,
-                null, deviceId);
-        expect(detachment, 200);
     }
 
     @Test
@@ -379,6 +387,9 @@ class HttpContractIT {
         call(HttpMethod.POST, "/v1/shipments/{shipmentId}/dispatch", laboratory,
                 Map.of("deviceId", deviceId), rejected);
         call(HttpMethod.POST, "/v1/shipments/{shipmentId}/arrival", laboratory, null, rejected);
+        Answer detachment = call(HttpMethod.DELETE, "/v1/devices/{deviceId}/assignment", laboratory,
+                null, deviceId);
+        expect(detachment, 200);
         Answer refusal = call(HttpMethod.POST, "/v1/shipments/{shipmentId}/rejection", hospital,
                 null, rejected);
         expect(refusal, 200);
@@ -524,7 +535,8 @@ class HttpContractIT {
         }
         ResponseEntity<String> response = request.retrieve().toEntity(String.class);
         return new Answer(response.getStatusCode().value(),
-                response.getBody() == null ? json.createObjectNode() : json.readTree(response.getBody()));
+                response.getBody() == null ? json.createObjectNode() : json.readTree(response.getBody()),
+                response.getHeaders());
     }
 
     private RestClient client() {
@@ -571,6 +583,6 @@ class HttpContractIT {
         return UUID.randomUUID().toString().substring(0, 8);
     }
 
-    private record Answer(int status, JsonNode body) {
+    private record Answer(int status, JsonNode body, HttpHeaders headers) {
     }
 }

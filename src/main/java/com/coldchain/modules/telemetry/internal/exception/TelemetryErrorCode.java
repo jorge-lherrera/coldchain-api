@@ -18,7 +18,9 @@ public enum TelemetryErrorCode implements ErrorCode {
     EMPTY_BATCH("error.telemetry.empty_batch", ErrorCategory.VALIDATION,
             "A batch with no readings says nothing"),
     EXCURSION_NOT_FOUND("error.telemetry.excursion_not_found", ErrorCategory.NOT_FOUND,
-            "That shipment has no such excursion");
+            "That shipment has no such excursion"),
+    ASSIGNMENT_OPENS_AT_DISPATCH("error.telemetry.assignment_opens_at_dispatch", ErrorCategory.BUSINESS_RULE,
+            "A device is attached to a shipment by dispatching the shipment with it");
 
     private final String messageKey;
 

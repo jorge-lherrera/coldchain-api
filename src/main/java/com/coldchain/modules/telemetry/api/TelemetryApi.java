@@ -20,15 +20,23 @@ public interface TelemetryApi {
 
     AssignmentResult assignDevice(AssignDeviceCommand command);
 
+    AssignmentResult openMonitoring(AssignDeviceCommand command);
+
+    void closeMonitoringOf(UUID shipmentId, Instant closedAt);
+
     AssignmentResult detachDevice(UUID deviceId, Instant detachedAt);
 
     DeviceResult deviceOf(UUID deviceId);
+
+    DeviceResult deviceOf(UUID deviceId, UUID organizationId);
 
     IngestBatchResult ingestBatch(IngestBatchCommand command);
 
     PagedResult<DeviceResult> listDevices(UUID organizationId, PageCriteria criteria);
 
     SeriesResult seriesOf(UUID shipmentId, UUID organizationId);
+
+    SeriesResult seriesOf(UUID shipmentId);
 
     ExcursionWindowResult excursionWindowOf(UUID shipmentId, UUID excursionId, Duration margin);
 }

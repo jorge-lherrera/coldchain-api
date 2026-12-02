@@ -7,5 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ReadingBatchJpaRepository extends JpaRepository<ReadingBatchJpaEntity, UUID> {
 
-    Optional<ReadingBatchJpaEntity> findByIdempotencyKey(String idempotencyKey);
+    Optional<ReadingBatchJpaEntity> findByOrganizationIdAndIdempotencyKey(UUID organizationId,
+            String idempotencyKey);
 }

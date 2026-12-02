@@ -7,6 +7,7 @@ import com.coldchain.delivery.web.telemetry.dto.IngestBatchRequest;
 import com.coldchain.delivery.web.telemetry.dto.IngestBatchResponse;
 import com.coldchain.delivery.web.telemetry.dto.RegisterDeviceRequest;
 import com.coldchain.delivery.web.telemetry.mapper.TelemetryWebMapper;
+import com.coldchain.modules.shipment.api.ShipmentApi;
 import com.coldchain.modules.telemetry.api.TelemetryApi;
 import com.coldchain.modules.telemetry.api.dto.SeriesResult;
 import com.coldchain.shared.pagination.SortCatalog;
@@ -15,6 +16,7 @@ import com.coldchain.shared.response.ApiResponseFactory;
 import com.coldchain.shared.security.CurrentActor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.Clock;
 import java.util.List;
@@ -39,7 +41,13 @@ public class TelemetryController {
     private static final SortCatalog<DeviceSortField> SORTABLE =
             SortCatalog.of(DeviceSortField.class, DeviceSortField.SERIAL_NUMBER, Sort.Direction.ASC);
 
+    private static final String DEPRECATED_SINCE = "@1796083200";
+
+    private static final String SUNSET = "Tue, 01 Jun 2027 00:00:00 GMT";
+
     private final TelemetryApi telemetry;
+
+    private final ShipmentApi shipments;
 
     private final TelemetryWebMapper mapper;
 
@@ -49,9 +57,10 @@ public class TelemetryController {
 
     private final Clock clock;
 
-    public TelemetryController(TelemetryApi telemetry, TelemetryWebMapper mapper,
+    public TelemetryController(TelemetryApi telemetry, ShipmentApi shipments, TelemetryWebMapper mapper,
             ApiResponseFactory responses, CurrentActor currentActor, Clock clock) {
         this.telemetry = telemetry;
+        this.shipments = shipments;
         this.mapper = mapper;
         this.responses = responses;
         this.currentActor = currentActor;
@@ -79,20 +88,32 @@ public class TelemetryController {
                         .map(mapper::toResponse));
     }
 
+    @Deprecated
     @PostMapping("/devices/{deviceId}/assignment")
-    @Operation(summary = "Attach a device to a shipment",
-            description = "The window it opens is what decides, later, which shipment each reading "
-                    + "belongs to — by when it was measured, not by what the device carries today. "
-                    + "The thresholds travel with the assignment so telemetry needs to ask nobody.")
+    @Operation(summary = "Confirm the window a dispatch opened for a device",
+            deprecated = true,
+            description = "Dispatching a shipment with a device is what attaches it, with the thresholds "
+                    + "the shipment froze and the moment it left. This endpoint no longer opens a "
+                    + "window: it answers the one the dispatch opened, ignores the thresholds and the "
+                    + "time in the body, and refuses a device that no dispatch attached to that "
+                    + "shipment. It answers with a Deprecation header and goes away at its Sunset.")
     @PreAuthorize("hasAuthority('SCOPE_DEVICE_WRITE')")
     public ResponseEntity<ApiResponse<AssignmentResponse>> assign(@PathVariable UUID deviceId,
-            @Valid @RequestBody AssignDeviceRequest request) {
+            @Valid @RequestBody AssignDeviceRequest request, HttpServletResponse response) {
+        announceDeprecationAndSunset(response);
         return responses.respond(TelemetrySuccessCode.DEVICE_ASSIGNED,
                 mapper.toResponse(telemetry.assignDevice(mapper.toCommand(deviceId, request))));
     }
 
+    private static void announceDeprecationAndSunset(HttpServletResponse response) {
+        response.setHeader("Deprecation", DEPRECATED_SINCE);
+        response.setHeader("Sunset", SUNSET);
+    }
+
     @DeleteMapping("/devices/{deviceId}/assignment")
-    @Operation(summary = "Detach a device", description = "Closes the window, it does not delete it.")
+    @Operation(summary = "Detach a device",
+            description = "Closes the window, it does not delete it. Only the organization that owns "
+                    + "the device can detach it; delivering or rejecting the shipment closes it too.")
     @PreAuthorize("hasAuthority('SCOPE_DEVICE_WRITE')")
     public ResponseEntity<ApiResponse<AssignmentResponse>> detach(@PathVariable UUID deviceId) {
         return responses.respond(TelemetrySuccessCode.DEVICE_DETACHED,
@@ -113,10 +134,12 @@ public class TelemetryController {
     }
 
     @GetMapping("/shipments/{shipmentId}/series")
-    @Operation(summary = "The temperature series of a shipment and its excursions")
+    @Operation(summary = "The temperature series of a shipment and its excursions",
+            description = "Every organization taking part in the shipment sees the same series, "
+                    + "whoever's gateway sent it. One that takes no part gets a 404.")
     @PreAuthorize("hasAuthority('SCOPE_TELEMETRY_READ')")
     public ResponseEntity<ApiResponse<SeriesResult>> series(@PathVariable UUID shipmentId) {
-        return responses.respond(TelemetrySuccessCode.SERIES_RETRIEVED,
-                telemetry.seriesOf(shipmentId, currentActor.requireOrganizationId()));
+        UUID visible = shipments.shipmentOf(shipmentId, currentActor.requireOrganizationId()).id();
+        return responses.respond(TelemetrySuccessCode.SERIES_RETRIEVED, telemetry.seriesOf(visible));
     }
 }

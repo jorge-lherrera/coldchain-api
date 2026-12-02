@@ -11,7 +11,9 @@ final class ShipmentConstraintTranslation {
     private static final Map<String, ShipmentErrorCode> BY_CONSTRAINT = Map.of(
             "UX_SHIPMENT_REFERENCE", ShipmentErrorCode.REFERENCE_ALREADY_IN_USE,
             "UX_HANDOFF_REQUEST_PENDING", ShipmentErrorCode.HANDOFF_ALREADY_PENDING,
-            "UX_SHIPMENT_PARTICIPANT_LIVE", ShipmentErrorCode.PARTICIPANT_ALREADY_ADDED);
+            "UX_SHIPMENT_PARTICIPANT_LIVE", ShipmentErrorCode.PARTICIPANT_ALREADY_ADDED,
+            "FK_SHIPMENT_PARTICIPANT_ORGANIZATION", ShipmentErrorCode.ORGANIZATION_NOT_FOUND,
+            "FK_HANDOFF_REQUEST_TO_ORGANIZATION", ShipmentErrorCode.ORGANIZATION_NOT_FOUND);
 
     private ShipmentConstraintTranslation() {
     }

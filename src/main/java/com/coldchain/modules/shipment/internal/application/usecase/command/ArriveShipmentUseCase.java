@@ -41,6 +41,9 @@ public class ArriveShipmentUseCase {
     public ShipmentResult execute(UUID shipmentId) {
         Shipment shipment = shipments.findVisible(shipmentId, currentActor.requireOrganizationId())
                 .orElseThrow(() -> DomainException.of(ShipmentErrorCode.SHIPMENT_NOT_FOUND));
+        if (!shipment.currentCustodianOrganizationId().equals(currentActor.requireOrganizationId())) {
+            throw DomainException.of(ShipmentErrorCode.NOT_THE_CUSTODIAN);
+        }
         Instant now = clock.instant();
         Shipment moved;
         try {

@@ -46,8 +46,12 @@ public class OpenHandoffUseCase {
         if (!shipment.currentCustodianOrganizationId().equals(currentActor.requireOrganizationId())) {
             throw DomainException.of(ShipmentErrorCode.NOT_THE_CUSTODIAN);
         }
+        Instant now = clock.instant();
+        handoffs.findPending(shipment.id())
+                .filter(stale -> stale.expiredAt(now))
+                .ifPresent(stale -> handoffs.save(stale.expire(now)));
         IssuedCode code = codes.issue();
-        Instant expiresAt = clock.instant().plus(codes.lifetime());
+        Instant expiresAt = now.plus(codes.lifetime());
         HandoffRequest opened = handoffs.save(HandoffRequest.open(shipment.id(),
                 shipment.currentCustodianOrganizationId(), command.toOrganizationId(),
                 code.fingerprint(), expiresAt));

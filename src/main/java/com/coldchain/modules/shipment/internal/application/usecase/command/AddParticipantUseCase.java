@@ -40,6 +40,10 @@ public class AddParticipantUseCase {
                 .findVisible(command.shipmentId(), currentActor.requireOrganizationId())
                 .orElseThrow(() -> DomainException.of(ShipmentErrorCode.SHIPMENT_NOT_FOUND));
         requireShipper(shipment);
+        if (command.participation() == Participation.SHIPPER
+                || command.participation() == Participation.CONSIGNEE) {
+            throw DomainException.of(ShipmentErrorCode.PARTICIPATION_NOT_GRANTABLE);
+        }
         if (participants.findLive(shipment.id(), command.organizationId()).isPresent()) {
             throw DomainException.of(ShipmentErrorCode.PARTICIPANT_ALREADY_ADDED);
         }

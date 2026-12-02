@@ -46,6 +46,9 @@ public class CancelShipmentUseCase {
     public ShipmentResult execute(UUID shipmentId) {
         Shipment shipment = shipments.findVisible(shipmentId, currentActor.requireOrganizationId())
                 .orElseThrow(() -> DomainException.of(ShipmentErrorCode.SHIPMENT_NOT_FOUND));
+        if (!shipment.organizationId().equals(currentActor.requireOrganizationId())) {
+            throw DomainException.of(ShipmentErrorCode.NOT_THE_SHIPPER_FOR_DEPARTURE);
+        }
         Instant now = clock.instant();
         Shipment moved;
         try {

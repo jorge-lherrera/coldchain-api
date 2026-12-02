@@ -8,6 +8,7 @@ import com.coldchain.modules.shipment.internal.application.mapper.ShipmentApiMap
 import com.coldchain.modules.shipment.internal.domain.model.Shipment;
 import com.coldchain.modules.shipment.internal.domain.repository.ShipmentRepository;
 import com.coldchain.modules.shipment.internal.exception.ShipmentErrorCode;
+import com.coldchain.modules.telemetry.api.TelemetryApi;
 import com.coldchain.shared.annotation.UseCase;
 import com.coldchain.shared.exception.DomainException;
 import com.coldchain.shared.security.CurrentActor;
@@ -22,6 +23,8 @@ public class RejectShipmentUseCase {
 
     private final ShipmentRepository shipments;
 
+    private final TelemetryApi telemetry;
+
     private final CustodyLog custodyLog;
 
     private final ShipmentApiMapper mapper;
@@ -32,9 +35,10 @@ public class RejectShipmentUseCase {
 
     private final Clock clock;
 
-    public RejectShipmentUseCase(ShipmentRepository shipments, CustodyLog custodyLog, ShipmentApiMapper mapper, ApplicationEventPublisher events,
+    public RejectShipmentUseCase(ShipmentRepository shipments, TelemetryApi telemetry, CustodyLog custodyLog, ShipmentApiMapper mapper, ApplicationEventPublisher events,
             CurrentActor currentActor, Clock clock) {
         this.shipments = shipments;
+        this.telemetry = telemetry;
         this.custodyLog = custodyLog;
         this.mapper = mapper;
         this.events = events;
@@ -46,6 +50,9 @@ public class RejectShipmentUseCase {
     public ShipmentResult execute(UUID shipmentId) {
         Shipment shipment = shipments.findVisible(shipmentId, currentActor.requireOrganizationId())
                 .orElseThrow(() -> DomainException.of(ShipmentErrorCode.SHIPMENT_NOT_FOUND));
+        if (!shipment.consigneeOrganizationId().equals(currentActor.requireOrganizationId())) {
+            throw DomainException.of(ShipmentErrorCode.NOT_THE_CONSIGNEE);
+        }
         Instant now = clock.instant();
         Shipment moved;
         try {
@@ -53,6 +60,7 @@ public class RejectShipmentUseCase {
         } catch (IllegalStateException refused) {
             throw DomainException.of(ShipmentErrorCode.ILLEGAL_TRANSITION, refused.getMessage());
         }
+        telemetry.closeMonitoringOf(moved.id(), now);
         custodyLog.append(moved.id(), CustodyEventKind.REJECTED, null,
                 moved.currentCustodianOrganizationId(), moved.destinationSiteId(),
                 currentActor.requireId(), now);

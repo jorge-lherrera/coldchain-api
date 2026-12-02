@@ -62,7 +62,6 @@ public class AcceptHandoffUseCase {
             throw DomainException.of(ShipmentErrorCode.HANDOFF_NOT_YOURS);
         }
         if (pending.expiredAt(now)) {
-            handoffs.save(pending.expire(now));
             throw DomainException.of(ShipmentErrorCode.HANDOFF_EXPIRED);
         }
         if (!pending.codeHash().equals(codes.fingerprint(command.code()))) {

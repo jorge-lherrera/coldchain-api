@@ -42,6 +42,11 @@ public class RevokeParticipantUseCase {
         if (!shipper) {
             throw DomainException.of(ShipmentErrorCode.NOT_THE_SHIPPER);
         }
+        if (organizationId.equals(shipment.organizationId())
+                || organizationId.equals(shipment.consigneeOrganizationId())
+                || organizationId.equals(shipment.currentCustodianOrganizationId())) {
+            throw DomainException.of(ShipmentErrorCode.PARTICIPANT_NOT_REVOCABLE);
+        }
         ShipmentParticipant participant = participants.findLive(shipment.id(), organizationId)
                 .orElseThrow(() -> DomainException.of(ShipmentErrorCode.PARTICIPANT_NOT_FOUND));
         participants.save(participant.revoke(clock.instant()));

@@ -17,9 +17,7 @@ import com.coldchain.modules.shipment.api.dto.DispatchShipmentCommand;
 import com.coldchain.modules.shipment.api.dto.ShipmentLineCommand;
 import com.coldchain.modules.shipment.api.dto.ShipmentResult;
 import com.coldchain.modules.telemetry.api.TelemetryApi;
-import com.coldchain.modules.telemetry.api.dto.AssignDeviceCommand;
 import com.coldchain.modules.telemetry.api.dto.DeviceResult;
-import com.coldchain.modules.telemetry.api.dto.MonitoringThresholds;
 import com.coldchain.modules.telemetry.api.dto.RegisterDeviceCommand;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -82,9 +80,6 @@ class Fixtures {
         ShipmentResult draft = draftShipment(owner);
         ShipmentResult dispatched = ActingAs.user(owner.administratorId(), owner.organizationId(),
                 () -> shipments.dispatchShipment(new DispatchShipmentCommand(draft.id(), device.id())));
-        telemetry.assignDevice(new AssignDeviceCommand(device.id(), dispatched.id(),
-                new MonitoringThresholds(new BigDecimal("2.00"), new BigDecimal("8.00")),
-                dispatched.dispatchedAt()));
         return dispatched;
     }
 

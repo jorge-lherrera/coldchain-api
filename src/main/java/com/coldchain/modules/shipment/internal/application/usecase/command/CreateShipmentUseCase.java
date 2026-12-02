@@ -52,6 +52,8 @@ public class CreateShipmentUseCase {
 
     @Transactional
     public ShipmentResult execute(CreateShipmentCommand command) {
+        catalog.siteOf(command.originSiteId());
+        catalog.siteOf(command.destinationSiteId());
         Shipment draft = Shipment.createDraft(command.organizationId(), command.reference(),
                 command.originSiteId(), command.destinationSiteId(), command.consigneeOrganizationId());
         List<ShipmentLine> lines = command.lines().stream().map(line -> toLine(draft, line)).toList();

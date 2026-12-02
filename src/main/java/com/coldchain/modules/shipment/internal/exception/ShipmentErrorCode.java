@@ -34,7 +34,19 @@ public enum ShipmentErrorCode implements ErrorCode {
     PARTICIPANT_NOT_FOUND("error.shipment.participant_not_found", ErrorCategory.NOT_FOUND,
             "That organization does not take part in the shipment"),
     PROFILE_NOT_FROZEN("error.shipment.profile_not_frozen", ErrorCategory.BUSINESS_RULE,
-            "The storage profile of a line could not be read, so nothing can be frozen");
+            "The storage profile of a line could not be read, so nothing can be frozen"),
+    NOT_THE_SHIPPER_FOR_DEPARTURE("error.shipment.not_the_shipper_for_departure", ErrorCategory.AUTHORIZATION,
+            "Only the shipper can dispatch or cancel a shipment"),
+    NOT_THE_CONSIGNEE("error.shipment.not_the_consignee", ErrorCategory.AUTHORIZATION,
+            "Only the consignee can accept or reject the delivery"),
+    PARTICIPANT_NOT_REVOCABLE("error.shipment.participant_not_revocable", ErrorCategory.BUSINESS_RULE,
+            "The shipper, the consignee and the organization holding custody cannot be removed"),
+    PARTICIPATION_NOT_GRANTABLE("error.shipment.participation_not_grantable", ErrorCategory.BUSINESS_RULE,
+            "The shipper and the consignee are named when the shipment is created, not added later"),
+    PROFILES_DO_NOT_OVERLAP("error.shipment.profiles_do_not_overlap", ErrorCategory.BUSINESS_RULE,
+            "The lines need storage ranges that no single range satisfies"),
+    ORGANIZATION_NOT_FOUND("error.shipment.organization_not_found", ErrorCategory.NOT_FOUND,
+            "That organization does not exist");
 
     private final String messageKey;
 

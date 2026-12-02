@@ -405,6 +405,40 @@ class HttpContractIT {
                 .isEmpty();
     }
 
+    @Test
+    @Order(9)
+    void whatTheFrameworkRefusesKeepsTheStatusThatSaysWhy() {
+        ResponseEntity<String> noSuchPath = client().get()
+                .uri(CONTEXT_PATH + "/v1/no-such-resource")
+                .header("Authorization", "Bearer " + laboratory)
+                .retrieve().toEntity(String.class);
+        expectRefusal(noSuchPath, 404, "RESOURCE_NOT_FOUND");
+
+        ResponseEntity<String> wrongMethod = client().patch()
+                .uri(CONTEXT_PATH + "/v1/sites")
+                .header("Authorization", "Bearer " + laboratory)
+                .retrieve().toEntity(String.class);
+        expectRefusal(wrongMethod, 405, "METHOD_NOT_ALLOWED");
+        assertThat(wrongMethod.getHeaders().getAllow())
+                .describedAs("a 405 tells the client which methods the resource does accept")
+                .contains(HttpMethod.GET, HttpMethod.POST);
+
+        ResponseEntity<String> wrongContentType = client().post()
+                .uri(CONTEXT_PATH + "/v1/sites")
+                .header("Authorization", "Bearer " + laboratory)
+                .contentType(MediaType.TEXT_PLAIN)
+                .body("LAB")
+                .retrieve().toEntity(String.class);
+        expectRefusal(wrongContentType, 415, "UNSUPPORTED_MEDIA_TYPE");
+
+        ResponseEntity<String> unacceptable = client().get()
+                .uri(CONTEXT_PATH + "/v1/sites")
+                .header("Authorization", "Bearer " + laboratory)
+                .accept(MediaType.IMAGE_PNG)
+                .retrieve().toEntity(String.class);
+        expectRefusal(unacceptable, 406, "NOT_ACCEPTABLE");
+    }
+
     private Set<String> published() {
         Set<String> endpoints = new TreeSet<>();
         routes.getHandlerMethods().keySet().forEach(mapping -> {
@@ -508,6 +542,18 @@ class HttpContractIT {
         assertThat(answer.status())
                 .describedAs("the API answered %s", answer.body())
                 .isEqualTo(status);
+    }
+
+    private void expectRefusal(ResponseEntity<String> response, int status, String errorCode) {
+        JsonNode problem = json.readTree(response.getBody());
+        assertThat(response.getStatusCode().value())
+                .describedAs("the API answered %s", problem)
+                .isEqualTo(status);
+        assertThat(response.getHeaders().getContentType())
+                .describedAs("a refusal the framework raises is still a problem, not a bare status")
+                .isNotNull()
+                .satisfies(type -> assertThat(type.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue());
+        assertThat(problem.get("errorCode").asString()).isEqualTo(errorCode);
     }
 
     private JsonNode data(Answer answer) {

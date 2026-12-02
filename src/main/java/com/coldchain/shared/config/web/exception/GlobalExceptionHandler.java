@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -89,11 +90,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body, HttpHeaders headers,
             HttpStatusCode status, WebRequest request) {
-        ErrorCode errorCode = status.is5xxServerError()
-                ? CoreErrorCode.UNEXPECTED_FAILURE
-                : CoreErrorCode.MALFORMED_REQUEST;
-        ProblemDetail problem = problemDetails.describe(errorCode, null, pathOf(request));
-        return ResponseEntity.status(problem.getStatus()).body(problem);
+        if (status.is5xxServerError()) {
+            LOG.error(LogMessages.UNEXPECTED_FAILURE, exception);
+        }
+        ProblemDetail problem = problemDetails.describe(frameworkRefusalOf(status), null, pathOf(request));
+        return ResponseEntity.status(problem.getStatus()).headers(headers).body(problem);
+    }
+
+    private static ErrorCode frameworkRefusalOf(HttpStatusCode status) {
+        return switch (HttpStatus.resolve(status.value())) {
+            case NOT_FOUND -> CoreErrorCode.RESOURCE_NOT_FOUND;
+            case METHOD_NOT_ALLOWED -> CoreErrorCode.METHOD_NOT_ALLOWED;
+            case NOT_ACCEPTABLE -> CoreErrorCode.NOT_ACCEPTABLE;
+            case UNSUPPORTED_MEDIA_TYPE -> CoreErrorCode.UNSUPPORTED_MEDIA_TYPE;
+            case null, default -> status.is5xxServerError()
+                    ? CoreErrorCode.UNEXPECTED_FAILURE
+                    : CoreErrorCode.MALFORMED_REQUEST;
+        };
     }
 
     private ResponseEntity<ProblemDetail> respond(ErrorCode errorCode, String detail, HttpServletRequest request) {

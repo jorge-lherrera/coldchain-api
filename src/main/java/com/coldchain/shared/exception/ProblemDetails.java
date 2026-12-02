@@ -5,24 +5,12 @@ import com.coldchain.shared.infrastructure.RequestTrace;
 import java.net.URI;
 import java.time.Clock;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ProblemDetails {
-
-    private static final Map<ErrorCategory, HttpStatus> STATUS_BY_CATEGORY = Map.of(
-            ErrorCategory.VALIDATION, HttpStatus.BAD_REQUEST,
-            ErrorCategory.AUTHENTICATION, HttpStatus.UNAUTHORIZED,
-            ErrorCategory.AUTHORIZATION, HttpStatus.FORBIDDEN,
-            ErrorCategory.NOT_FOUND, HttpStatus.NOT_FOUND,
-            ErrorCategory.CONFLICT, HttpStatus.CONFLICT,
-            ErrorCategory.BUSINESS_RULE, HttpStatus.UNPROCESSABLE_CONTENT,
-            ErrorCategory.RATE_LIMIT, HttpStatus.TOO_MANY_REQUESTS,
-            ErrorCategory.INTEGRATION, HttpStatus.BAD_GATEWAY,
-            ErrorCategory.INTERNAL, HttpStatus.INTERNAL_SERVER_ERROR);
 
     private final Messages messages;
 
@@ -34,7 +22,20 @@ public class ProblemDetails {
     }
 
     public static HttpStatus statusOf(ErrorCategory category) {
-        return STATUS_BY_CATEGORY.get(category);
+        return switch (category) {
+            case VALIDATION -> HttpStatus.BAD_REQUEST;
+            case AUTHENTICATION -> HttpStatus.UNAUTHORIZED;
+            case AUTHORIZATION -> HttpStatus.FORBIDDEN;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case METHOD_NOT_ALLOWED -> HttpStatus.METHOD_NOT_ALLOWED;
+            case NOT_ACCEPTABLE -> HttpStatus.NOT_ACCEPTABLE;
+            case UNSUPPORTED_MEDIA_TYPE -> HttpStatus.UNSUPPORTED_MEDIA_TYPE;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case BUSINESS_RULE -> HttpStatus.UNPROCESSABLE_CONTENT;
+            case RATE_LIMIT -> HttpStatus.TOO_MANY_REQUESTS;
+            case INTEGRATION -> HttpStatus.BAD_GATEWAY;
+            case INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR;
+        };
     }
 
     public ProblemDetail describe(ErrorCode errorCode, String detail, String path) {

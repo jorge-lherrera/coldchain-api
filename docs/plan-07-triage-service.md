@@ -1,6 +1,7 @@
 # Build plan · 07 · triage service
 
-> **Status:** in progress — not a module of the monolith: a service of its own.
+> **Status:** closed for `v2.0.0`; step 22, the evaluation against the real model, waits for `v2.1.0`
+> (see the branching plan). Not a module of the monolith: a service of its own.
 
 The second service. It reads the excursion feed, asks the API what was happening around each
 excursion, asks a language model for a probable cause and a summary — or the rules, when the model
@@ -35,8 +36,7 @@ com.coldchain.triage/
       coldchainapi/          ColdChainApiClient
       llm/                   SpringAiTriageAdvisor · TriagePrompt · TriageAnswer · TriageModelConfig
       messaging/             AlertFeedConfig
-    exception/               TriageErrorCode
-  shared/                    error model, UUID v7
+  shared/                    annotations, configuration (clock, outbox resubmission), UUID v7
 ```
 
 `ExcursionContextSource` and `TriageAdvisor` are outbound ports declared by the domain, the way
@@ -45,7 +45,7 @@ exists.
 
 ## Step 1 · Foundations
 
-- `triage/build.gradle`: Spring Boot 4.1, Java 25, Spring Kafka, Spring Data JPA, Flyway on
+- `triage/build.gradle`: Spring Boot 4.2 (4.1 when this step was built), Java 25, Spring Kafka, Spring Data JPA, Flyway on
   PostgreSQL, Spring Modulith's event publication registry, Testcontainers, ArchUnit.
 - **Migration V1, three tables**, PostgreSQL types:
   - `inbox_event` — `event_id uuid` primary key, `type`, `excursion_id`, `occurred_at`,

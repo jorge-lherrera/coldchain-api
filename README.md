@@ -35,8 +35,8 @@ The domain was chosen because it forces three problems a CRUD app never has to f
   [ADR-003](docs/adr/ADR-003-visibility-by-participation.md).
 - **The verdict is real arithmetic** over a time series: cumulative minutes out of band, data
   coverage. It is not a boolean somebody ticks by hand.
-- **Readings arrive in volume, out of order and repeated.** Idempotent ingestion, indexes and
-  partitioning stop being decoration.
+- **Readings arrive in volume, out of order and repeated.** Idempotent ingestion and the indexes that
+  resolve each reading to its shipment stop being decoration.
 
 ## The six modules
 
@@ -207,7 +207,7 @@ docker compose up -d oracle kafka   # the database and the broker
 ./gradlew rebuild                # a database from nothing: migrate, start, run everything
 ```
 
-The domain suite is the one that proves the shape is worth its price: **69 tests in 87 milliseconds**,
+The domain suite is the one that proves the shape is worth its price: **70 tests in 69 milliseconds**,
 with no Spring context and no database anywhere near them — the state machine, the verdict
 arithmetic, the excursion detection, the temperature band, the custody hash chain, who held custody
 at a given moment, and which advice wins when two arrive out of order. A rule in the
@@ -236,10 +236,10 @@ One run of `scripts/demo.sh`, against the stack you just raised:
 
 ```
 verdict            FAIL
-coverage           71.43 % of the expected samples
+coverage           69.44 % of the expected samples
 longest excursion  45 minutes
-content hash       04ddb79e045da4d2d57c4d2e056577087e96fcd9eb4e50567028fd82196c96f5
-finding            DATA_GAP · CRITICAL · {"coveragePercent":71.43,"minimum":80}
+content hash       d5f7dbc09ea32a9b071e695bd1d31c37a84389ce65846417c845ddefba36281d
+finding            DATA_GAP · CRITICAL · {"coveragePercent":69.44,"minimum":80}
 finding            EXCURSION_ABOVE_MAX · CRITICAL · {"durationMinutes":45,"peakCelsius":11.5}
 ```
 

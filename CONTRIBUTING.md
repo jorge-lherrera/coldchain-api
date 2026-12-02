@@ -1,8 +1,10 @@
 # Contributing to ColdChain
 
 Thanks for taking a look. This is a small, opinionated codebase: a modular monolith on **Java 25**,
-**Spring Boot 4** and **Oracle 23ai Free**, with five modules — `identity`, `catalog`, `shipment`,
-`telemetry`, `compliance` — that are real boundaries and not folders.
+**Spring Boot 4** and **Oracle 23ai Free**, with six modules — `identity`, `catalog`, `shipment`,
+`telemetry`, `compliance`, `advisory` — that are real boundaries and not folders. Beside it, in
+`triage/`, a separate service with its own build and its own PostgreSQL reads the excursion feed and
+sends advice back.
 
 Before writing code, read [`docs/specification.md`](docs/specification.md) and the decisions in
 [`docs/adr/`](docs/adr/). The build order, branch by branch, is in
@@ -63,7 +65,7 @@ docker compose up -d oracle kafka   # the database and the broker
 ./gradlew rules                                    # the rule gate. Runs on every push and PR
 ./gradlew rulesDb                                  # the rules that need a real Oracle
 ./gradlew compileJava                              # must be green before every commit
-./gradlew test --tests "com.coldchain.<module>.*"  # unit tests of the module you touched
+./gradlew test --tests "com.coldchain.modules.<module>.*"  # unit tests of the module you touched
 ./gradlew integrationTest --tests "*<Class>IT"     # Testcontainers, needs Docker
 ```
 
@@ -84,7 +86,8 @@ Conventional Commits, in English, present tense, lowercase, no trailing period:
 ```
 
 Types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`.
-Scopes: `identity`, `catalog`, `shipment`, `telemetry`, `compliance`, `core`, `db`, `build`.
+Scopes: `identity`, `catalog`, `shipment`, `telemetry`, `compliance`, `advisory`, `triage`, `core`,
+`db`, `build`, `deploy`, `adr`, `demo`.
 
 ```
 feat(telemetry): idempotent batch ingestion

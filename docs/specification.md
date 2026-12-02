@@ -51,7 +51,7 @@ Communication happens through domain events, synchronous and in-process
 
 | Event | Direction | What it triggers |
 |---|---|---|
-| `ShipmentDispatched` | shipment → telemetry | Opens the monitoring window with the thresholds already frozen and the device assigned. |
+| `ShipmentDispatched` | shipment → anyone | Records that the shipment left, with its device and its frozen thresholds. The monitoring window itself is opened by the dispatch, through `TelemetryApi` and in the same transaction: telemetry cannot listen to shipment, because shipment already depends on it, and a window opened after the commit could miss the first readings. |
 | `ExcursionOpened` | telemetry → shipment | The shipment flags an open excursion; the carrier sees it in their listing without querying telemetry. |
 | `ExcursionClosed` | telemetry → shipment | Closes the excursion with its final duration. |
 | `ShipmentClosed` | shipment → compliance | Delivery or rejection: triggers issuing version 1 of the certificate. |
@@ -247,8 +247,11 @@ erDiagram
 
 ### Rules
 
-- An `ACTIVE` profile already used by a shipment is not edited: it is cloned into version N+1 and the
-  previous one moves to `RETIRED` ([ADR-004](adr/ADR-004-frozen-thresholds.md)).
+- An `ACTIVE` profile already used by a shipment is not edited: it is cloned into version N+1, which is
+  born a draft while version N keeps serving. Activating N+1 moves N to `RETIRED` and its products onto
+  N+1, and a retired version never comes back ([ADR-004](adr/ADR-004-frozen-thresholds.md)).
+- A catalogue row exists only for the organization that owns it. Naming another organization's
+  profile, product or site by id finds nothing, whether to read it, change it or point at it.
 - `min_celsius < max_celsius`, and the single-stretch tolerance never exceeds the cumulative one.
   Both are `CHECK` constraints on the table, not service-layer validation.
 - Code and SKU are unique within the organization and only among the live rows: a function-based
@@ -374,7 +377,19 @@ stateDiagram-v2
 - `custody_event` is append-only and hash-chained. A mistake is not fixed by editing the past: a
   compensating event is emitted.
 - Thresholds are copied onto the shipment at dispatch. After that, touching the catalog changes
-  nothing about what has already left ([ADR-004](adr/ADR-004-frozen-thresholds.md)).
+  nothing about what has already left ([ADR-004](adr/ADR-004-frozen-thresholds.md)). With several
+  lines, what is frozen is the strictest range that satisfies all of them, and lines that no single
+  range satisfies cannot travel together.
+- Both ends of the route are sites of the shipper's catalogue, every line is one of its products, and
+  the device is one of its own.
+- Each transition has an owner. The shipper dispatches and cancels, the organization holding custody
+  records the arrival, and the consignee accepts or rejects the delivery. A participant that is none
+  of them gets a `403`; an organization that takes no part gets a `404`.
+- The consignee is named at creation; participants added later are carriers or observers. The
+  shipper, the consignee and the custodian cannot be removed, because the journey cannot close
+  without them.
+- A handoff is cancelled only by the two organizations at its ends, and one that expired no longer
+  stops the custodian from opening the next.
 - No transition happens outside the state machine, and the machine lives in the domain — not
   scattered across the controllers.
 - `occurred_at` (when it happened) and `recorded_at` (when it was reported) are different fields. A
@@ -460,13 +475,16 @@ erDiagram
 ### Features
 
 - Device inventory with its calibration and its declared sampling interval.
-- Attach and detach a device from a shipment, leaving the time window on record.
+- Dispatching a shipment attaches its device, with the thresholds the shipment froze; delivering or
+  rejecting it closes the window. The device's owner can also detach it before then. Each window stays
+  on record.
 - Batch ingestion with an idempotency key: it accepts out-of-order readings, resends and late
   recoveries, and answers how many it accepted, how many it discarded and why.
 - Excursion detection when each batch is closed, with the opening and the closing traced to the exact
   reading that caused them.
-- A queryable time series with per-minute or per-hour aggregation, so the chart of a long shipment
-  does not return a hundred thousand rows.
+- The time series of a shipment with its excursions, the same for every organization that takes part
+  in it, whoever's gateway sent the readings. Aggregation per minute or per hour, for the chart of a
+  long shipment, is not built yet.
 
 ### Rules
 
@@ -482,8 +500,11 @@ erDiagram
   While it is open, its duration is provisional.
 - Ingestion is authorized by a machine credential with the ingestion scope and nothing else. A
   compromised gateway cannot read shipments.
-- `temperature_reading` is range-partitioned with a monthly interval on `measured_at`: it is the only
-  table that grows without a ceiling.
+- `temperature_reading` is the only table that grows without a ceiling, and it is **not** partitioned:
+  Oracle will not partition on a `TIMESTAMP WITH TIME ZONE` column, and the instant keeps its zone
+  (R6.16). Sample uniqueness is a function-based index on `SYS_EXTRACT_UTC(measured_at)`.
+- A device belongs to one organization. Only that organization can dispatch a shipment with it, send
+  its readings or detach it, and an idempotency key is unique within the organization that sent it.
 - The batch goes in as a single batch operation, with the UUIDs generated in the application so there
   is no round trip per row.
 
@@ -572,7 +593,12 @@ that is exactly why the coverage rule is needed.
 - Every finding points at the fact that produced it. A verdict without traceable findings is not
   issued.
 - Coverage is computed against the **expected** readings for the device's sampling interval, not
-  against the ones received.
+  against the ones received, and only the readings inside the evaluated window count.
+- An excursion still open when the shipment closes counts every minute measured so far towards the
+  cumulative total: a shipment delivered out of band does not pass for having stopped measuring.
+- Every organization taking part in the shipment is judged against the same series, so a certificate
+  re-issued by the consignee says what the one issued by the shipper said. The certificate belongs to
+  the shipper's organization, whoever asked for it.
 - Only one current version per shipment: a function-based unique index that leaves the superseded
   ones out, and the pair `shipment_id + version` unique as well.
 
@@ -704,7 +730,7 @@ The API never reads them.
 | **Booleans** | `NUMBER(1)` with `CHECK (col IN (0,1))`, mapped to `boolean` by Hibernate. The native 23ai `BOOLEAN` still springs surprises on indexes and drivers. |
 | **Empty string is `NULL`** | `''` and `NULL` are the same thing. Required fields are defended with `NOT NULL` plus `CHECK (TRIM(col) IS NOT NULL)`, not by comparing against an empty string. |
 | **`JSON` and `CLOB` in queries** | They cannot appear in `DISTINCT`, `GROUP BY` or an equality predicate: ORA-22848 shows up at runtime, not at compile time. `payload`, `detail` and `threshold_snapshot` are only read by key. |
-| **`TRUNC` loses precision** | `TRUNC(measured_at,'MI')` turns the `TIMESTAMP` into a `DATE` and takes the fractional seconds with it. The *downsampling* grouping does the `CAST` explicitly. |
-| **The table that grows** | `temperature_reading` with range partitioning and a monthly interval on `measured_at`. Included in the Free edition. |
+| **`TRUNC` loses precision** | `TRUNC(measured_at,'MI')` turns the `TIMESTAMP` into a `DATE` and takes the fractional seconds with it. A *downsampling* grouping, when it is built, has to do the `CAST` explicitly. |
+| **The table that grows** | `temperature_reading`, unpartitioned: Oracle refuses to partition on a `TIMESTAMP WITH TIME ZONE` column (ORA-02329, ORA-03001), and the zone wins (R6.16). |
 | **Oracle Free ceiling** | 12 GB of user data and 2 GB of RAM. The demo's series generator works inside that ceiling on purpose. |
-| **Test startup** | Testcontainers with `gvenzl/oracle-free:23-slim-faststart` and the container reused across classes. A real Oracle, not H2 pretending to be Oracle — which is exactly where these traps would hide until production. |
+| **Test startup** | Testcontainers with `gvenzl/oracle-free:23-slim-faststart`, pinned by digest, and the container reused across classes. A real Oracle, not H2 pretending to be Oracle — which is exactly where these traps would hide until production. |

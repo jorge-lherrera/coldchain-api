@@ -68,7 +68,8 @@ checked, with a deterministic answer whenever the model does not give one.**
   - Tests stub the chat model.
   - Quality is measured apart from the build: a golden set of synthetic excursions, one or two per
     cause, run by hand with `evalTriage`. The confusion matrix is published in the triage README,
-    failures included.
+    failures included. Neither exists in `v2.0.0`: the evaluation needs the model itself, and it is
+    the first step of `v2.1.0`.
 
 ## Consequences
 

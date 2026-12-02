@@ -51,7 +51,7 @@ and the Gateway API served by Envoy Gateway.**
   metrics pipeline, so the platform step installs metrics-server for the autoscaler to read.
 - **Images are built locally and loaded with `kind load`.** There is no registry to push to.
 - **CI proves the manifests.** A job creates a kind cluster, applies the overlay and runs
-  `scripts/demo.sh` against the Ingress.
+  `scripts/demo.sh` against the Gateway route.
 
 ## Consequences
 
